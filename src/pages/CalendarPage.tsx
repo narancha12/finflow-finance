@@ -262,7 +262,7 @@ export const CalendarPage: React.FC = () => {
                           </div>
                         </div>
                       </div>
-                      <div className="tabular-nums" style={{ fontWeight: 800 }}>
+                      <div className="tabular-nums" style={{ fontWeight: 800, whiteSpace: 'nowrap', flexShrink: 0 }}>
                         {formatMoney(item.amount, settings.currency)}
                       </div>
                     </div>

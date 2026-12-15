@@ -199,6 +199,7 @@ a {
   border-radius: var(--radius-lg);
   padding: var(--space-5);
   box-shadow: var(--shadow-sm);
+  min-width: 0;
 }
 
 .card-header {
@@ -442,10 +443,12 @@ a {
   border-radius: var(--radius-md);
   gap: 4px;
   border: 1px solid var(--border-subtle);
+  max-width: 100%;
+  flex-wrap: wrap;
 }
 
 .segmented-btn {
-  flex: 1;
+  flex: 1 1 auto;
   min-height: 38px;
   padding: 0 14px;
   border: none;
@@ -455,6 +458,7 @@ a {
   font-weight: 700;
   border-radius: 10px;
   cursor: pointer;
+  white-space: nowrap;
   transition: background-color var(--transition-fast), color var(--transition-fast), box-shadow var(--transition-fast);
 }
 
@@ -781,7 +785,7 @@ a {
 /* Responsive Breakpoints */
 @media (max-width: 1024px) {
   .grid-asymmetric {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .main-content {
     padding: var(--space-5);
@@ -847,7 +851,20 @@ a {
   .grid-2,
   .grid-3,
   .hero-stats {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .card {
+    padding: var(--space-4);
+  }
+
+  .btn {
+    white-space: normal;
+  }
+
+  .segmented-btn {
+    padding: 0 10px;
+    font-size: var(--step-xs);
   }
 
   .toast-stack {

@@ -83,7 +83,10 @@ export const AddTransactionPage: React.FC = () => {
     setErrors({});
   };
 
-  const recentAdded = useMemo(() => transactions.slice(0, 6), [transactions]);
+  const recentAdded = useMemo(
+    () => [...transactions].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 6),
+    [transactions]
+  );
 
   return (
     <>

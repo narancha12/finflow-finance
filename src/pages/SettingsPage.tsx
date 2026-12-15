@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Download,
   FileJson,
@@ -10,6 +10,7 @@ import {
   Sun,
   Trash2,
 } from 'lucide-react';
+import { ConfirmDialog } from '../components/Modal';
 import { CATEGORIES, CURRENCIES } from '../data/categories';
 import { useFinance } from '../context/FinanceContext';
 import type { CurrencyCode } from '../types/finance';
@@ -52,17 +53,23 @@ export const SettingsPage: React.FC = () => {
     )
   );
 
-  const handleCurrencyChange = (next: CurrencyCode) => {
-    setCurrency(next);
-    setMonthlyInput(String(Math.round(convertFromRub(settings.monthlyLimit, next))));
+  const [confirmAction, setConfirmAction] = useState<'reset' | 'clear' | null>(null);
+
+  // Always keep form fields synced with persisted currency & limits (including after Reset Demo Data)
+  useEffect(() => {
+    setMonthlyInput(String(Math.round(convertFromRub(settings.monthlyLimit, settings.currency))));
     setCatInputs(
       Object.fromEntries(
         expenseCategories.map((c) => [
           c.id,
-          String(Math.round(convertFromRub(settings.categoryLimits[c.id] ?? 0, next))),
+          String(Math.round(convertFromRub(settings.categoryLimits[c.id] ?? 0, settings.currency))),
         ])
       )
     );
+  }, [settings.currency, settings.monthlyLimit, settings.categoryLimits, expenseCategories]);
+
+  const handleCurrencyChange = (next: CurrencyCode) => {
+    setCurrency(next);
   };
 
   const handleSaveLimits = (e: React.FormEvent) => {
@@ -84,6 +91,15 @@ export const SettingsPage: React.FC = () => {
   const handleExportJson = () => {
     exportFullJson({ transactions, goals, recurring, settings });
     pushToast('JSON-бэкап сформирован и скачан');
+  };
+
+  const handleConfirmedDataAction = () => {
+    if (confirmAction === 'reset') {
+      resetDemoData();
+    } else if (confirmAction === 'clear') {
+      clearAllData();
+    }
+    setConfirmAction(null);
   };
 
   return (
@@ -118,6 +134,7 @@ export const SettingsPage: React.FC = () => {
                     className={`category-chip ${active ? 'selected' : ''}`}
                     style={{ flexDirection: 'row', justifyContent: 'flex-start', padding: '12px 14px' }}
                     onClick={() => handleCurrencyChange(code)}
+                    aria-pressed={active}
                   >
                     <span
                       style={{
@@ -125,7 +142,7 @@ export const SettingsPage: React.FC = () => {
                         height: 32,
                         borderRadius: 10,
                         background: active ? 'var(--accent-primary)' : 'var(--bg-muted)',
-                        color: active ? '#ffffff' : 'var(--text-primary)',
+                        color: active ? 'var(--text-inverse)' : 'var(--text-primary)',
                         display: 'grid',
                         placeItems: 'center',
                         fontWeight: 800,
@@ -229,11 +246,19 @@ export const SettingsPage: React.FC = () => {
               Управление локальными данными
             </h3>
             <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-              <button type="button" className="btn btn-secondary btn-sm" onClick={resetDemoData}>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => setConfirmAction('reset')}
+              >
                 <RotateCcw size={14} />
                 Сбросить на демо-данные
               </button>
-              <button type="button" className="btn btn-danger btn-sm" onClick={clearAllData}>
+              <button
+                type="button"
+                className="btn btn-danger btn-sm"
+                onClick={() => setConfirmAction('clear')}
+              >
                 <Trash2 size={14} />
                 Очистить все записи
               </button>
@@ -295,6 +320,25 @@ export const SettingsPage: React.FC = () => {
           ))}
         </div>
       </form>
+
+      {/* Destructive Action Confirmation Dialog */}
+      <ConfirmDialog
+        open={confirmAction !== null}
+        title={
+          confirmAction === 'clear'
+            ? 'Очистить все записи?'
+            : 'Сбросить на демо-данные?'
+        }
+        description={
+          confirmAction === 'clear'
+            ? `Будут безвозвратно удалены все операции (${transactions.length}), цели (${goals.length}) и регулярные платежи (${recurring.length}). Рекомендуем предварительно скачать JSON-бэкап.`
+            : 'Текущие операции, цели, регулярные платежи, валюта и лимиты бюджета будут заменены исходным демонстрационным набором.'
+        }
+        confirmLabel={confirmAction === 'clear' ? 'Да, очистить всё' : 'Сбросить данные'}
+        danger={confirmAction === 'clear'}
+        onConfirm={handleConfirmedDataAction}
+        onCancel={() => setConfirmAction(null)}
+      />
     </>
   );
 };

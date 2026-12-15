@@ -1,5 +1,16 @@
 import React, { useMemo, useState } from 'react';
-import { CalendarClock, CheckCircle2, Clock, Plus, RefreshCw, Trash2, X } from 'lucide-react';
+import {
+  CalendarClock,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  Plus,
+  RefreshCw,
+  Trash2,
+  X,
+} from 'lucide-react';
+import { Modal } from '../components/Modal';
 import { CATEGORIES, CATEGORY_MAP, CURRENCIES } from '../data/categories';
 import { getMonthKey } from '../data/seedData';
 import { useFinance } from '../context/FinanceContext';
@@ -11,11 +22,11 @@ export const CalendarPage: React.FC = () => {
   const { recurring, settings, addRecurring, toggleRecurringPaid, deleteRecurring } = useFinance();
 
   const now = new Date();
-  const year = now.getFullYear();
-  const month = now.getMonth();
+  const realYear = now.getFullYear();
+  const realMonth = now.getMonth();
   const todayDay = now.getDate();
-  const currentMonthKey = getMonthKey(now);
 
+  const [monthOffset, setMonthOffset] = useState(0);
   const [selectedDay, setSelectedDay] = useState<number | null>(null);
   const [showCreate, setShowCreate] = useState(false);
 
@@ -26,10 +37,24 @@ export const CalendarPage: React.FC = () => {
   const [categoryId, setCategoryId] = useState('subscriptions');
   const [autopay, setAutopay] = useState(true);
 
-  const currencyMeta = CURRENCIES[settings.currency];
+  const viewDate = useMemo(
+    () => new Date(realYear, realMonth + monthOffset, 1),
+    [realYear, realMonth, monthOffset]
+  );
+  const year = viewDate.getFullYear();
+  const month = viewDate.getMonth();
+  const activeMonthKey = getMonthKey(viewDate);
+  const isCurrentMonth = monthOffset === 0;
+  const isPastMonth = monthOffset < 0;
 
-  const monthName = new Intl.DateTimeFormat('ru-RU', { month: 'long', year: 'numeric' }).format(now);
+  const currencyMeta = CURRENCIES[settings.currency];
+  const mask = (text: string) => (settings.hideBalance ? '••••••' : text);
+
+  const monthName = new Intl.DateTimeFormat('ru-RU', { month: 'long', year: 'numeric' }).format(viewDate);
   const capitalizedMonth = monthName.charAt(0).toUpperCase() + monthName.slice(1);
+  const monthGenitive = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long' })
+    .format(new Date(year, month, 1))
+    .replace(/^\d+\s+/, '');
 
   const daysInMonth = new Date(year, month + 1, 0).getDate();
   const firstWeekday = (new Date(year, month, 1).getDay() + 6) % 7; // Monday = 0
@@ -57,10 +82,10 @@ export const CalendarPage: React.FC = () => {
     let paid = 0;
     for (const item of recurring) {
       total += item.amount;
-      if (item.paidMonths.includes(currentMonthKey)) paid += item.amount;
+      if (item.paidMonths.includes(activeMonthKey)) paid += item.amount;
     }
     return { total, paid, remaining: Math.max(0, total - paid) };
-  }, [recurring, currentMonthKey]);
+  }, [recurring, activeMonthKey]);
 
   const visiblePayments = useMemo(() => {
     const list = selectedDay
@@ -73,6 +98,17 @@ export const CalendarPage: React.FC = () => {
     () => CATEGORIES.filter((c) => c.type === 'expense' && c.id !== 'savings_transfer'),
     []
   );
+
+  const isDayOverdue = (dayNum: number): boolean => {
+    if (isPastMonth) return true;
+    if (!isCurrentMonth) return false;
+    return dayNum < todayDay;
+  };
+
+  const handleChangeMonth = (delta: number) => {
+    setMonthOffset((prev) => prev + delta);
+    setSelectedDay(null);
+  };
 
   const handleCreate = (e: React.FormEvent) => {
     e.preventDefault();
@@ -113,7 +149,7 @@ export const CalendarPage: React.FC = () => {
         <div className="card">
           <div className="card-muted">Всего в месяц</div>
           <div className="tabular-nums" style={{ fontSize: '1.45rem', fontWeight: 800, marginTop: 6 }}>
-            {formatMoney(totals.total, settings.currency)}
+            {mask(formatMoney(totals.total, settings.currency))}
           </div>
           <div className="card-muted" style={{ fontSize: 'var(--step-xs)', marginTop: 4 }}>
             Подписок и счетов: {recurring.length}
@@ -125,10 +161,10 @@ export const CalendarPage: React.FC = () => {
             className="tabular-nums"
             style={{ fontSize: '1.45rem', fontWeight: 800, marginTop: 6, color: 'var(--status-income)' }}
           >
-            {formatMoney(totals.paid, settings.currency)}
+            {mask(formatMoney(totals.paid, settings.currency))}
           </div>
           <div className="card-muted" style={{ fontSize: 'var(--step-xs)', marginTop: 4 }}>
-            В текущем месяце
+            За {capitalizedMonth.toLowerCase()}
           </div>
         </div>
         <div className="card">
@@ -137,7 +173,7 @@ export const CalendarPage: React.FC = () => {
             className="tabular-nums"
             style={{ fontSize: '1.45rem', fontWeight: 800, marginTop: 6, color: 'var(--status-warning)' }}
           >
-            {formatMoney(totals.remaining, settings.currency)}
+            {mask(formatMoney(totals.remaining, settings.currency))}
           </div>
           <div className="card-muted" style={{ fontSize: 'var(--step-xs)', marginTop: 4 }}>
             До конца месяца
@@ -145,16 +181,52 @@ export const CalendarPage: React.FC = () => {
         </div>
       </div>
 
-      <div className="grid-asymmetric">
+      <div className="grid-asymmetric align-start">
         {/* Interactive Month Grid */}
         <section className="card">
           <div className="card-header">
-            <h2 className="card-title">{capitalizedMonth}</h2>
-            {selectedDay !== null && (
-              <button type="button" className="btn btn-secondary btn-sm" onClick={() => setSelectedDay(null)}>
-                Показать весь месяц
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <button
+                type="button"
+                className="btn btn-secondary btn-icon"
+                style={{ width: 34, height: 34, minHeight: 34 }}
+                onClick={() => handleChangeMonth(-1)}
+                aria-label="Предыдущий месяц"
+              >
+                <ChevronLeft size={17} />
               </button>
-            )}
+              <h2 className="card-title" style={{ minWidth: 145, textAlign: 'center' }}>
+                {capitalizedMonth}
+              </h2>
+              <button
+                type="button"
+                className="btn btn-secondary btn-icon"
+                style={{ width: 34, height: 34, minHeight: 34 }}
+                onClick={() => handleChangeMonth(1)}
+                aria-label="Следующий месяц"
+              >
+                <ChevronRight size={17} />
+              </button>
+            </div>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              {!isCurrentMonth && (
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  onClick={() => {
+                    setMonthOffset(0);
+                    setSelectedDay(null);
+                  }}
+                >
+                  Текущий месяц
+                </button>
+              )}
+              {selectedDay !== null && (
+                <button type="button" className="btn btn-secondary btn-sm" onClick={() => setSelectedDay(null)}>
+                  Показать весь месяц
+                </button>
+              )}
+            </div>
           </div>
 
           <div className="calendar-weekdays">
@@ -169,8 +241,18 @@ export const CalendarPage: React.FC = () => {
                 return <div key={`empty-${idx}`} className="calendar-day empty" />;
               }
               const items = byDay.get(cell.day) ?? [];
-              const isToday = cell.day === todayDay;
+              const isToday = isCurrentMonth && cell.day === todayDay;
               const isSelected = selectedDay === cell.day;
+
+              const statusParts = items.map((it) => {
+                const isPaid = it.paidMonths.includes(activeMonthKey);
+                const status = isPaid ? 'оплачено' : isDayOverdue(cell.day!) ? 'просрочено' : 'ожидается';
+                return `${it.title} (${status})`;
+              });
+              const dayAriaLabel =
+                items.length > 0
+                  ? `${cell.day} ${monthGenitive} — ${items.length} плат.: ${statusParts.join(', ')}`
+                  : `${cell.day} ${monthGenitive} — платежей нет`;
 
               return (
                 <button
@@ -178,13 +260,15 @@ export const CalendarPage: React.FC = () => {
                   type="button"
                   className={`calendar-day ${isSelected ? 'selected' : isToday ? 'today' : ''}`}
                   onClick={() => setSelectedDay(isSelected ? null : cell.day)}
+                  aria-label={dayAriaLabel}
+                  aria-pressed={isSelected}
                 >
                   <span className="tabular-nums" style={{ fontWeight: 700, fontSize: 'var(--step-sm)' }}>
                     {cell.day}
                   </span>
-                  <div className="calendar-dots">
+                  <div className="calendar-dots" aria-hidden="true">
                     {items.map((it) => {
-                      const isPaid = it.paidMonths.includes(currentMonthKey);
+                      const isPaid = it.paidMonths.includes(activeMonthKey);
                       return (
                         <span
                           key={it.id}
@@ -192,10 +276,10 @@ export const CalendarPage: React.FC = () => {
                           title={it.title}
                           style={{
                             background: isSelected
-                              ? '#ffffff'
+                              ? 'var(--text-inverse)'
                               : isPaid
                                 ? 'var(--status-income)'
-                                : cell.day! < todayDay
+                                : isDayOverdue(cell.day!)
                                   ? 'var(--status-expense)'
                                   : 'var(--status-warning)',
                           }}
@@ -206,6 +290,21 @@ export const CalendarPage: React.FC = () => {
                 </button>
               );
             })}
+          </div>
+
+          <div className="calendar-legend" aria-label="Обозначения статусов">
+            <span className="calendar-legend-item">
+              <span className="calendar-dot" style={{ background: 'var(--status-income)', width: 8, height: 8 }} />
+              Оплачено
+            </span>
+            <span className="calendar-legend-item">
+              <span className="calendar-dot" style={{ background: 'var(--status-warning)', width: 8, height: 8 }} />
+              Ожидается
+            </span>
+            <span className="calendar-legend-item">
+              <span className="calendar-dot" style={{ background: 'var(--status-expense)', width: 8, height: 8 }} />
+              Просрочено
+            </span>
           </div>
         </section>
 
@@ -230,8 +329,8 @@ export const CalendarPage: React.FC = () => {
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               {visiblePayments.map((item) => {
-                const isPaid = item.paidMonths.includes(currentMonthKey);
-                const isOverdue = !isPaid && item.dayOfMonth < todayDay;
+                const isPaid = item.paidMonths.includes(activeMonthKey);
+                const isOverdue = !isPaid && isDayOverdue(Math.min(item.dayOfMonth, daysInMonth));
                 const cat = CATEGORY_MAP[item.categoryId];
 
                 return (
@@ -263,7 +362,7 @@ export const CalendarPage: React.FC = () => {
                         </div>
                       </div>
                       <div className="tabular-nums" style={{ fontWeight: 800, whiteSpace: 'nowrap', flexShrink: 0 }}>
-                        {formatMoney(item.amount, settings.currency)}
+                        {mask(formatMoney(item.amount, settings.currency))}
                       </div>
                     </div>
 
@@ -286,7 +385,7 @@ export const CalendarPage: React.FC = () => {
                         <button
                           type="button"
                           className={`btn btn-sm ${isPaid ? 'btn-secondary' : 'btn-primary'}`}
-                          onClick={() => toggleRecurringPaid(item.id, currentMonthKey)}
+                          onClick={() => toggleRecurringPaid(item.id, activeMonthKey)}
                         >
                           {isPaid ? 'Снять отметку' : 'Оплачено'}
                         </button>
@@ -310,107 +409,106 @@ export const CalendarPage: React.FC = () => {
       </div>
 
       {/* Add Recurring Modal */}
-      {showCreate && (
-        <div className="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="add-rec-title">
-          <form className="modal-card" onSubmit={handleCreate}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <h2 id="add-rec-title" className="card-title">
-                Новый регулярный платёж
-              </h2>
-              <button
-                type="button"
-                className="btn btn-ghost btn-icon"
-                onClick={() => setShowCreate(false)}
-                aria-label="Закрыть"
-              >
-                <X size={18} />
-              </button>
-            </div>
+      <Modal open={showCreate} onClose={() => setShowCreate(false)} labelledBy="add-rec-title">
+        <form onSubmit={handleCreate} style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <h2 id="add-rec-title" className="card-title">
+              Новый регулярный платёж
+            </h2>
+            <button
+              type="button"
+              className="btn btn-ghost btn-icon"
+              onClick={() => setShowCreate(false)}
+              aria-label="Закрыть"
+            >
+              <X size={18} />
+            </button>
+          </div>
 
+          <div className="field">
+            <label htmlFor="rec-title" className="field-label">
+              Название (подписка или счёт)
+            </label>
+            <input
+              id="rec-title"
+              type="text"
+              className="input"
+              placeholder="Например, Яндекс Плюс или Интернет"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              required
+              data-autofocus
+            />
+          </div>
+
+          <div className="grid-2">
             <div className="field">
-              <label htmlFor="rec-title" className="field-label">
-                Название (подписка или счёт)
+              <label htmlFor="rec-amount" className="field-label">
+                Сумма ({currencyMeta.symbol})
               </label>
               <input
-                id="rec-title"
-                type="text"
-                className="input"
-                placeholder="Например, Яндекс Плюс или Интернет"
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
+                id="rec-amount"
+                type="number"
+                min="1"
+                step="any"
+                className="input tabular-nums"
+                placeholder="990"
+                value={amountInput}
+                onChange={(e) => setAmountInput(e.target.value)}
                 required
               />
             </div>
 
-            <div className="grid-2">
-              <div className="field">
-                <label htmlFor="rec-amount" className="field-label">
-                  Сумма ({currencyMeta.symbol})
-                </label>
-                <input
-                  id="rec-amount"
-                  type="number"
-                  min="1"
-                  step="any"
-                  className="input tabular-nums"
-                  placeholder="990"
-                  value={amountInput}
-                  onChange={(e) => setAmountInput(e.target.value)}
-                  required
-                />
-              </div>
-
-              <div className="field">
-                <label htmlFor="rec-day" className="field-label">
-                  День списания (1–31)
-                </label>
-                <input
-                  id="rec-day"
-                  type="number"
-                  min="1"
-                  max="31"
-                  className="input tabular-nums"
-                  value={dayOfMonth}
-                  onChange={(e) => setDayOfMonth(e.target.value)}
-                  required
-                />
-              </div>
-            </div>
-
             <div className="field">
-              <label htmlFor="rec-cat" className="field-label">
-                Категория
+              <label htmlFor="rec-day" className="field-label">
+                День списания (1–31)
               </label>
-              <select
-                id="rec-cat"
-                className="select"
-                value={categoryId}
-                onChange={(e) => setCategoryId(e.target.value)}
-              >
-                {expenseCategories.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.emoji} {c.label}
-                  </option>
-                ))}
-              </select>
+              <input
+                id="rec-day"
+                type="number"
+                min="1"
+                max="31"
+                className="input tabular-nums"
+                value={dayOfMonth}
+                onChange={(e) => setDayOfMonth(e.target.value)}
+                required
+              />
             </div>
+          </div>
 
-            <label style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 'var(--step-sm)', cursor: 'pointer' }}>
-              <input type="checkbox" checked={autopay} onChange={(e) => setAutopay(e.target.checked)} />
-              Автоматическое списание с карты
+          <div className="field">
+            <label htmlFor="rec-cat" className="field-label">
+              Категория
             </label>
+            <select
+              id="rec-cat"
+              className="select"
+              value={categoryId}
+              onChange={(e) => setCategoryId(e.target.value)}
+            >
+              {expenseCategories.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.emoji} {c.label}
+                </option>
+              ))}
+            </select>
+          </div>
 
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
-              <button type="button" className="btn btn-secondary" onClick={() => setShowCreate(false)}>
-                Отмена
-              </button>
-              <button type="submit" className="btn btn-primary">
-                Добавить
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
+          <label style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 'var(--step-sm)', cursor: 'pointer' }}>
+            <input type="checkbox" checked={autopay} onChange={(e) => setAutopay(e.target.checked)} />
+            Автоматическое списание с карты
+          </label>
+
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
+            <button type="button" className="btn btn-secondary" onClick={() => setShowCreate(false)}>
+              Отмена
+            </button>
+            <button type="submit" className="btn btn-primary">
+              Добавить
+            </button>
+          </div>
+        </form>
+      </Modal>
     </>
   );
 };

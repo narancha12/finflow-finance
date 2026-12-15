@@ -4,6 +4,7 @@ import {
   BarChart,
   CartesianGrid,
   Cell,
+  Legend,
   Pie,
   PieChart,
   ResponsiveContainer,
@@ -15,7 +16,13 @@ import { BarChart3, PieChart as PieIcon, TrendingDown, TrendingUp } from 'lucide
 import { CATEGORY_MAP } from '../data/categories';
 import { getMonthKey } from '../data/seedData';
 import { useFinance } from '../context/FinanceContext';
-import { convertFromRub, formatMoney, formatMonthRu } from '../utils/format';
+import {
+  convertFromRub,
+  formatAxisNumber,
+  formatConvertedMoney,
+  formatMoney,
+  formatMonthRu,
+} from '../utils/format';
 
 type PeriodFilter = 'month' | '3m' | '6m' | 'all';
 
@@ -28,10 +35,11 @@ function isWithinMonths(isoDate: string, monthsBack: number): boolean {
 }
 
 export const AnalyticsPage: React.FC = () => {
-  const { transactions, settings } = useFinance();
+  const { transactions, settings, theme } = useFinance();
   const [period, setPeriod] = useState<PeriodFilter>('all');
 
   const currentMonth = getMonthKey();
+  const mask = (text: string) => (settings.hideBalance ? '••••••' : text);
 
   const filtered = useMemo(() => {
     return transactions.filter((tx) => {
@@ -46,11 +54,15 @@ export const AnalyticsPage: React.FC = () => {
     let income = 0;
     let expense = 0;
     for (const tx of filtered) {
-      if (tx.type === 'income') income += tx.amount;
-      else expense += tx.amount;
+      if (tx.type === 'income') {
+        income += tx.amount;
+      } else if (tx.categoryId !== 'savings_transfer') {
+        expense += tx.amount;
+      }
     }
     const net = income - expense;
-    const daysCount = period === 'month' ? Math.max(1, new Date().getDate()) : period === '3m' ? 90 : period === '6m' ? 180 : 120;
+    const daysCount =
+      period === 'month' ? Math.max(1, new Date().getDate()) : period === '3m' ? 90 : period === '6m' ? 180 : 120;
     const avgDailyExpense = expense / daysCount;
     return { income, expense, net, avgDailyExpense };
   }, [filtered, period]);
@@ -63,15 +75,18 @@ export const AnalyticsPage: React.FC = () => {
         map.set(key, { monthKey: key, label: formatMonthRu(key), income: 0, expense: 0 });
       }
       const entry = map.get(key)!;
-      if (tx.type === 'income') entry.income += convertFromRub(tx.amount, settings.currency);
-      else entry.expense += convertFromRub(tx.amount, settings.currency);
+      if (tx.type === 'income') {
+        entry.income += convertFromRub(tx.amount, settings.currency);
+      } else if (tx.categoryId !== 'savings_transfer') {
+        entry.expense += convertFromRub(tx.amount, settings.currency);
+      }
     }
     return [...map.values()]
       .sort((a, b) => a.monthKey.localeCompare(b.monthKey))
       .map((item) => ({
         ...item,
-        income: Math.round(item.income),
-        expense: Math.round(item.expense),
+        income: Math.round(item.income * 100) / 100,
+        expense: Math.round(item.expense * 100) / 100,
       }));
   }, [filtered, settings.currency]);
 
@@ -79,7 +94,7 @@ export const AnalyticsPage: React.FC = () => {
     const totals = new Map<string, number>();
     let totalExp = 0;
     for (const tx of filtered) {
-      if (tx.type !== 'expense') continue;
+      if (tx.type !== 'expense' || tx.categoryId === 'savings_transfer') continue;
       totals.set(tx.categoryId, (totals.get(tx.categoryId) ?? 0) + tx.amount);
       totalExp += tx.amount;
     }
@@ -94,7 +109,7 @@ export const AnalyticsPage: React.FC = () => {
           emoji: meta?.emoji ?? '💳',
           color: meta?.color ?? '#0f766e',
           amountRub,
-          value: Math.round(convertFromRub(amountRub, settings.currency)),
+          value: Math.round(convertFromRub(amountRub, settings.currency) * 100) / 100,
           share: totalExp > 0 ? Math.round((amountRub / totalExp) * 100) : 0,
           limitRub,
           limitPercent: limitRub > 0 ? Math.round((amountRub / limitRub) * 100) : null,
@@ -104,6 +119,28 @@ export const AnalyticsPage: React.FC = () => {
   }, [filtered, settings.currency, settings.categoryLimits]);
 
   const topCategory = categoryBreakdown[0];
+  const incomeBarColor = theme === 'dark' ? '#34d399' : '#047857';
+  const expenseBarColor = theme === 'dark' ? '#fb7185' : '#be123c';
+  const barCursorFill = theme === 'dark' ? 'rgba(255, 255, 255, 0.06)' : 'rgba(17, 24, 21, 0.06)';
+
+  const tooltipStyles = {
+    contentStyle: {
+      backgroundColor: 'var(--bg-surface)',
+      border: '1px solid var(--border-strong)',
+      borderRadius: 12,
+      color: 'var(--text-primary)',
+      boxShadow: 'var(--shadow-md)',
+    },
+    labelStyle: {
+      color: 'var(--text-primary)',
+      fontWeight: 700,
+      marginBottom: 4,
+    },
+    itemStyle: {
+      color: 'var(--text-primary)',
+      fontWeight: 600,
+    },
+  };
 
   return (
     <>
@@ -152,10 +189,10 @@ export const AnalyticsPage: React.FC = () => {
               color: kpis.net >= 0 ? 'var(--status-income)' : 'var(--status-expense)',
             }}
           >
-            {formatMoney(kpis.net, settings.currency, { signed: true })}
+            {mask(formatMoney(kpis.net, settings.currency, { signed: true }))}
           </div>
           <div className="card-muted" style={{ fontSize: 'var(--step-xs)', marginTop: 4 }}>
-            Доходы: {formatMoney(kpis.income, settings.currency)}
+            Доходы: {mask(formatMoney(kpis.income, settings.currency))}
           </div>
         </div>
 
@@ -165,10 +202,10 @@ export const AnalyticsPage: React.FC = () => {
             Средний расход в день
           </div>
           <div className="tabular-nums" style={{ fontSize: '1.5rem', fontWeight: 800, marginTop: 6 }}>
-            {formatMoney(kpis.avgDailyExpense, settings.currency)}
+            {mask(formatMoney(kpis.avgDailyExpense, settings.currency))}
           </div>
           <div className="card-muted" style={{ fontSize: 'var(--step-xs)', marginTop: 4 }}>
-            Всего трат: {formatMoney(kpis.expense, settings.currency)}
+            Всего трат: {mask(formatMoney(kpis.expense, settings.currency))}
           </div>
         </div>
 
@@ -182,7 +219,7 @@ export const AnalyticsPage: React.FC = () => {
           </div>
           <div className="card-muted tabular-nums" style={{ fontSize: 'var(--step-xs)', marginTop: 4 }}>
             {topCategory
-              ? `${formatMoney(topCategory.amountRub, settings.currency)} (${topCategory.share}% от расходов)`
+              ? `${mask(formatMoney(topCategory.amountRub, settings.currency))} (${topCategory.share}% от расходов)`
               : 'Добавьте расходы для анализа'}
           </div>
         </div>
@@ -205,22 +242,43 @@ export const AnalyticsPage: React.FC = () => {
               <p>За выбранный период нет операций для построения графика.</p>
             </div>
           ) : (
-            <div style={{ width: '100%', height: 300 }}>
+            <div style={{ width: '100%', height: 310 }}>
               <ResponsiveContainer>
-                <BarChart data={monthlyData} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
+                <BarChart data={monthlyData} margin={{ top: 8, right: 12, left: 4, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="var(--border-subtle)" vertical={false} />
                   <XAxis dataKey="label" stroke="var(--text-muted)" fontSize={12} tickLine={false} />
-                  <YAxis stroke="var(--text-muted)" fontSize={12} tickLine={false} axisLine={false} />
-                  <Tooltip
-                    contentStyle={{
-                      backgroundColor: 'var(--bg-surface)',
-                      border: '1px solid var(--border-subtle)',
-                      borderRadius: 12,
-                      color: 'var(--text-primary)',
-                    }}
+                  <YAxis
+                    stroke="var(--text-muted)"
+                    fontSize={12}
+                    tickLine={false}
+                    axisLine={false}
+                    width={66}
+                    tickFormatter={(v) => formatAxisNumber(Number(v))}
                   />
-                  <Bar dataKey="income" name="Доходы" fill="#059669" radius={[6, 6, 0, 0]} maxBarSize={36} />
-                  <Bar dataKey="expense" name="Расходы" fill="#e11d48" radius={[6, 6, 0, 0]} maxBarSize={36} />
+                  <Tooltip
+                    cursor={{ fill: barCursorFill }}
+                    formatter={(value) =>
+                      mask(formatConvertedMoney(Number(value), settings.currency))
+                    }
+                    contentStyle={tooltipStyles.contentStyle}
+                    labelStyle={tooltipStyles.labelStyle}
+                    itemStyle={tooltipStyles.itemStyle}
+                  />
+                  <Legend wrapperStyle={{ fontSize: '12px', paddingTop: 8 }} />
+                  <Bar
+                    dataKey="income"
+                    name="Доходы"
+                    fill={incomeBarColor}
+                    radius={[6, 6, 0, 0]}
+                    maxBarSize={36}
+                  />
+                  <Bar
+                    dataKey="expense"
+                    name="Расходы"
+                    fill={expenseBarColor}
+                    radius={[6, 6, 0, 0]}
+                    maxBarSize={36}
+                  />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -239,29 +297,32 @@ export const AnalyticsPage: React.FC = () => {
               <p>Нет расходов за выбранный период.</p>
             </div>
           ) : (
-            <div style={{ width: '100%', height: 300 }}>
+            <div style={{ width: '100%', height: 310 }}>
               <ResponsiveContainer>
                 <PieChart>
                   <Pie
                     data={categoryBreakdown}
                     dataKey="value"
                     nameKey="name"
-                    innerRadius={62}
-                    outerRadius={105}
+                    innerRadius={56}
+                    outerRadius={94}
                     paddingAngle={3}
+                    stroke="var(--bg-surface)"
+                    strokeWidth={2}
                   >
                     {categoryBreakdown.map((entry) => (
                       <Cell key={entry.id} fill={entry.color} />
                     ))}
                   </Pie>
                   <Tooltip
-                    contentStyle={{
-                      backgroundColor: 'var(--bg-surface)',
-                      border: '1px solid var(--border-subtle)',
-                      borderRadius: 12,
-                      color: 'var(--text-primary)',
-                    }}
+                    formatter={(value) =>
+                      mask(formatConvertedMoney(Number(value), settings.currency))
+                    }
+                    contentStyle={tooltipStyles.contentStyle}
+                    labelStyle={tooltipStyles.labelStyle}
+                    itemStyle={tooltipStyles.itemStyle}
                   />
+                  <Legend wrapperStyle={{ fontSize: '11px', paddingTop: 4 }} />
                 </PieChart>
               </ResponsiveContainer>
             </div>
@@ -273,7 +334,11 @@ export const AnalyticsPage: React.FC = () => {
       <section className="card">
         <div className="card-header">
           <h2 className="card-title">Детализация по категориям и лимитам</h2>
-          <span className="card-muted">Сравнение с заданными лимитами из Настроек</span>
+          <span className="card-muted">
+            {period === 'month'
+              ? 'Сравнение с месячными лимитами из Настроек'
+              : 'Доля категорий в расходах (лимиты отображаются для периода «Месяц»)'}
+          </span>
         </div>
 
         {categoryBreakdown.length === 0 ? (
@@ -282,56 +347,74 @@ export const AnalyticsPage: React.FC = () => {
           </p>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-            {categoryBreakdown.map((cat) => (
-              <div key={cat.id} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontWeight: 700 }}>
-                    <span
+            {categoryBreakdown.map((cat) => {
+              const showLimit = period === 'month' && cat.limitPercent !== null;
+              const limitBadgeClass =
+                showLimit && cat.limitPercent! >= 100
+                  ? 'badge-expense'
+                  : showLimit && cat.limitPercent! >= 80
+                    ? 'badge-warning'
+                    : 'badge-income';
+
+              return (
+                <div key={cat.id} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  <div
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      gap: 10,
+                      flexWrap: 'wrap',
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700, flexWrap: 'wrap' }}>
+                      <span
+                        style={{
+                          width: 10,
+                          height: 10,
+                          borderRadius: '50%',
+                          background: cat.color,
+                          display: 'inline-block',
+                          flexShrink: 0,
+                        }}
+                      />
+                      <span>
+                        {cat.emoji} {cat.name}
+                      </span>
+                      <span className="badge badge-muted tabular-nums">{cat.share}% от трат</span>
+                      {showLimit && (
+                        <span className={`badge ${limitBadgeClass} tabular-nums`}>
+                          {cat.limitPercent}% лимита
+                        </span>
+                      )}
+                    </div>
+                    <div className="tabular-nums" style={{ fontWeight: 800 }}>
+                      {mask(formatMoney(cat.amountRub, settings.currency))}
+                      {showLimit && (
+                        <span className="card-muted" style={{ fontWeight: 500, marginLeft: 8, fontSize: 'var(--step-xs)' }}>
+                          / лимит {mask(formatMoney(cat.limitRub, settings.currency))}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  <div className="progress-track" style={{ height: 8 }}>
+                    <div
+                      className={`progress-fill ${
+                        showLimit && cat.limitPercent! >= 100
+                          ? 'danger'
+                          : showLimit && cat.limitPercent! >= 80
+                            ? 'warning'
+                            : ''
+                      }`}
                       style={{
-                        width: 10,
-                        height: 10,
-                        borderRadius: '50%',
-                        background: cat.color,
-                        display: 'inline-block',
+                        width: `${Math.min(100, showLimit ? cat.limitPercent! : cat.share)}%`,
+                        background: showLimit && cat.limitPercent! >= 80 ? undefined : cat.color,
                       }}
                     />
-                    <span>
-                      {cat.emoji} {cat.name}
-                    </span>
-                    <span className="badge badge-muted tabular-nums">{cat.share}%</span>
-                  </div>
-                  <div className="tabular-nums" style={{ fontWeight: 800 }}>
-                    {formatMoney(cat.amountRub, settings.currency)}
-                    {period === 'month' && cat.limitRub > 0 && (
-                      <span className="card-muted" style={{ fontWeight: 500, marginLeft: 8, fontSize: 'var(--step-xs)' }}>
-                        / лимит {formatMoney(cat.limitRub, settings.currency)}
-                      </span>
-                    )}
                   </div>
                 </div>
-                <div className="progress-track" style={{ height: 8 }}>
-                  <div
-                    className={`progress-fill ${
-                      period === 'month' && cat.limitPercent !== null && cat.limitPercent >= 100
-                        ? 'danger'
-                        : period === 'month' && cat.limitPercent !== null && cat.limitPercent >= 80
-                          ? 'warning'
-                          : ''
-                    }`}
-                    style={{
-                      width: `${Math.min(
-                        100,
-                        period === 'month' && cat.limitPercent !== null ? cat.limitPercent : cat.share
-                      )}%`,
-                      background:
-                        period === 'month' && cat.limitPercent !== null && cat.limitPercent >= 80
-                          ? undefined
-                          : cat.color,
-                    }}
-                  />
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </section>

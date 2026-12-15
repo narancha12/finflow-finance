@@ -1,5 +1,5 @@
-import React from 'react';
-import { NavLink, Outlet } from 'react-router-dom';
+import React, { useEffect } from 'react';
+import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import {
   BarChart3,
   CalendarClock,
@@ -20,11 +20,16 @@ const NAV_ITEMS = [
   { to: '/analytics', label: 'Аналитика', shortLabel: 'Графики', icon: BarChart3, end: false },
   { to: '/goals', label: 'Цели и копилки', shortLabel: 'Цели', icon: PiggyBank, end: false },
   { to: '/calendar', label: 'Календарь платежей', shortLabel: 'Платежи', icon: CalendarClock, end: false },
-  { to: '/settings', label: 'Настройки', shortLabel: 'Настр.', icon: Settings, end: false },
+  { to: '/settings', label: 'Настройки', shortLabel: 'Настройки', icon: Settings, end: false },
 ];
 
 export const Layout: React.FC = () => {
   const { theme, toggleTheme, settings, toasts } = useFinance();
+  const location = useLocation();
+
+  useEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+  }, [location.pathname]);
 
   return (
     <div className="app-shell">
@@ -121,8 +126,13 @@ export const Layout: React.FC = () => {
       <div className="toast-stack" role="status" aria-live="polite">
         {toasts.map((t) => (
           <div key={t.id} className="toast">
-            <CheckCircle2 size={17} aria-hidden="true" />
-            <span>{t.message}</span>
+            <CheckCircle2 size={17} aria-hidden="true" style={{ flexShrink: 0 }} />
+            <span style={{ flex: 1 }}>{t.message}</span>
+            {t.actionLabel && t.onAction && (
+              <button type="button" className="toast-action" onClick={t.onAction}>
+                {t.actionLabel}
+              </button>
+            )}
           </div>
         ))}
       </div>

@@ -11,28 +11,52 @@ export function convertToRub(amountInCurrency: number, currency: CurrencyCode): 
   return rate > 0 ? amountInCurrency / rate : amountInCurrency;
 }
 
-export function formatMoney(
-  amountRub: number,
+export function formatConvertedMoney(
+  amountInCurrency: number,
   currency: CurrencyCode,
-  options?: { signed?: boolean; compact?: boolean }
+  options?: { signed?: boolean; compact?: boolean; whole?: boolean }
 ): string {
   const meta = CURRENCIES[currency];
-  const converted = convertFromRub(amountRub, currency);
-  const abs = Math.abs(converted);
+  const abs = Math.abs(amountInCurrency);
+  const useCents = !options?.whole && currency !== 'RUB' && currency !== 'KZT';
+  const useCompact = Boolean(options?.compact && abs >= 100000);
 
-  const maximumFractionDigits = currency === 'RUB' || currency === 'KZT' ? 0 : 2;
   const formattedNumber = new Intl.NumberFormat('ru-RU', {
-    maximumFractionDigits,
-    minimumFractionDigits: 0,
-    notation: options?.compact && abs >= 100000 ? 'compact' : 'standard',
+    maximumFractionDigits: useCompact ? 1 : useCents ? 2 : 0,
+    minimumFractionDigits: useCompact ? 0 : useCents ? 2 : 0,
+    notation: useCompact ? 'compact' : 'standard',
   }).format(abs);
 
-  const sign = options?.signed ? (converted > 0 ? '+' : converted < 0 ? '−' : '') : converted < 0 ? '−' : '';
+  const sign = options?.signed
+    ? amountInCurrency > 0
+      ? '+'
+      : amountInCurrency < 0
+        ? '−'
+        : ''
+    : amountInCurrency < 0
+      ? '−'
+      : '';
 
   if (currency === 'USD') {
     return `${sign}$${formattedNumber}`;
   }
   return `${sign}${formattedNumber} ${meta.symbol}`;
+}
+
+export function formatMoney(
+  amountRub: number,
+  currency: CurrencyCode,
+  options?: { signed?: boolean; compact?: boolean; whole?: boolean }
+): string {
+  const converted = convertFromRub(amountRub, currency);
+  return formatConvertedMoney(converted, currency, options);
+}
+
+export function formatAxisNumber(value: number): string {
+  if (!Number.isFinite(value)) return '0';
+  return new Intl.NumberFormat('ru-RU', {
+    maximumFractionDigits: 0,
+  }).format(value);
 }
 
 export function formatDateRu(isoDate: string): string {

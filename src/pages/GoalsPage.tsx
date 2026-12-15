@@ -1,11 +1,12 @@
 import React, { useMemo, useState } from 'react';
 import { Calendar, PiggyBank, Plus, Sparkles, Trash2, X } from 'lucide-react';
+import { Modal } from '../components/Modal';
 import { CURRENCIES } from '../data/categories';
 import { useFinance } from '../context/FinanceContext';
 import { convertToRub, formatDateRu, formatMoney } from '../utils/format';
 
 const GOAL_EMOJIS = ['🛡️', '💻', '✈️', '🚗', '🏠', '🎓', '💍', '📱'];
-const GOAL_COLORS = ['#0f766e', '#2563eb', '#ea580c', '#7c3aed', '#db2777', '#059669'];
+const GOAL_COLORS = ['#0f766e', '#2563eb', '#ea580c', '#7c3aed', '#db2777', '#047857'];
 
 function monthsUntil(isoDate: string): number {
   const now = new Date();
@@ -37,6 +38,7 @@ export const GoalsPage: React.FC = () => {
   const [logExpense, setLogExpense] = useState(true);
 
   const currencyMeta = CURRENCIES[settings.currency];
+  const mask = (text: string) => (settings.hideBalance ? '••••••' : text);
 
   const totals = useMemo(() => {
     const saved = goals.reduce((acc, g) => acc + g.currentAmount, 0);
@@ -116,13 +118,13 @@ export const GoalsPage: React.FC = () => {
 
         <div
           className="tabular-nums"
-          style={{ display: 'flex', justifyContent: 'space-between', marginTop: 10, fontSize: 'var(--step-sm)' }}
+          style={{ display: 'flex', justifyContent: 'space-between', marginTop: 10, fontSize: 'var(--step-sm)', gap: 8, flexWrap: 'wrap' }}
         >
           <span>
-            Накоплено: <strong>{formatMoney(totals.saved, settings.currency)}</strong>
+            Накоплено: <strong>{mask(formatMoney(totals.saved, settings.currency))}</strong>
           </span>
           <span className="card-muted">
-            Общая цель: {formatMoney(totals.target, settings.currency)}
+            Общая цель: {mask(formatMoney(totals.target, settings.currency))}
           </span>
         </div>
       </section>
@@ -184,12 +186,12 @@ export const GoalsPage: React.FC = () => {
                 </div>
 
                 <div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6, gap: 8 }}>
                     <span className="tabular-nums" style={{ fontWeight: 800, fontSize: '1.1rem' }}>
-                      {formatMoney(goal.currentAmount, settings.currency)}
+                      {mask(formatMoney(goal.currentAmount, settings.currency))}
                     </span>
                     <span className="card-muted tabular-nums">
-                      из {formatMoney(goal.targetAmount, settings.currency)} ({pct}%)
+                      из {mask(formatMoney(goal.targetAmount, settings.currency))} ({pct}%)
                     </span>
                   </div>
                   <div className="progress-track">
@@ -218,8 +220,8 @@ export const GoalsPage: React.FC = () => {
                     </span>
                   ) : (
                     <div className="card-muted tabular-nums" style={{ fontSize: 'var(--step-xs)' }}>
-                      Осталось <strong>{formatMoney(remaining, settings.currency)}</strong> • ~
-                      {formatMoney(monthlyNeeded, settings.currency)}/мес
+                      Осталось <strong>{mask(formatMoney(remaining, settings.currency))}</strong> • ~
+                      {mask(formatMoney(monthlyNeeded, settings.currency))}/мес
                     </div>
                   )}
 
@@ -242,132 +244,138 @@ export const GoalsPage: React.FC = () => {
       )}
 
       {/* Create Goal Modal */}
-      {showCreate && (
-        <div className="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="create-goal-title">
-          <form className="modal-card" onSubmit={handleCreateGoal}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <h2 id="create-goal-title" className="card-title">
-                Новая цель
-              </h2>
-              <button
-                type="button"
-                className="btn btn-ghost btn-icon"
-                onClick={() => setShowCreate(false)}
-                aria-label="Закрыть"
-              >
-                <X size={18} />
-              </button>
-            </div>
+      <Modal open={showCreate} onClose={() => setShowCreate(false)} labelledBy="create-goal-title">
+        <form onSubmit={handleCreateGoal} style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <h2 id="create-goal-title" className="card-title">
+              Новая цель
+            </h2>
+            <button
+              type="button"
+              className="btn btn-ghost btn-icon"
+              onClick={() => setShowCreate(false)}
+              aria-label="Закрыть"
+            >
+              <X size={18} />
+            </button>
+          </div>
 
+          <div className="field">
+            <label htmlFor="goal-name" className="field-label">
+              Название цели
+            </label>
+            <input
+              id="goal-name"
+              type="text"
+              className="input"
+              placeholder="Например, Подушка безопасности"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              data-autofocus
+            />
+          </div>
+
+          <div className="grid-2">
             <div className="field">
-              <label htmlFor="goal-name" className="field-label">
-                Название цели
+              <label htmlFor="goal-target" className="field-label">
+                Целевая сумма ({currencyMeta.symbol})
               </label>
               <input
-                id="goal-name"
-                type="text"
-                className="input"
-                placeholder="Например, Подушка безопасности"
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
+                id="goal-target"
+                type="number"
+                min="1"
+                className="input tabular-nums"
+                placeholder="100000"
+                value={targetInput}
+                onChange={(e) => setTargetInput(e.target.value)}
               />
             </div>
-
-            <div className="grid-2">
-              <div className="field">
-                <label htmlFor="goal-target" className="field-label">
-                  Целевая сумма ({currencyMeta.symbol})
-                </label>
-                <input
-                  id="goal-target"
-                  type="number"
-                  min="1"
-                  className="input tabular-nums"
-                  placeholder="100000"
-                  value={targetInput}
-                  onChange={(e) => setTargetInput(e.target.value)}
-                />
-              </div>
-              <div className="field">
-                <label htmlFor="goal-init" className="field-label">
-                  Уже накоплено ({currencyMeta.symbol})
-                </label>
-                <input
-                  id="goal-init"
-                  type="number"
-                  min="0"
-                  className="input tabular-nums"
-                  value={initialInput}
-                  onChange={(e) => setInitialInput(e.target.value)}
-                />
-              </div>
-            </div>
-
             <div className="field">
-              <label htmlFor="goal-deadline" className="field-label">
-                Целевая дата
+              <label htmlFor="goal-init" className="field-label">
+                Уже накоплено ({currencyMeta.symbol})
               </label>
               <input
-                id="goal-deadline"
-                type="date"
-                className="input"
-                value={deadline}
-                onChange={(e) => setDeadline(e.target.value)}
+                id="goal-init"
+                type="number"
+                min="0"
+                className="input tabular-nums"
+                value={initialInput}
+                onChange={(e) => setInitialInput(e.target.value)}
               />
             </div>
+          </div>
 
-            <div className="field">
-              <span className="field-label">Иконка и цвет</span>
-              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                {GOAL_EMOJIS.map((em) => (
-                  <button
-                    key={em}
-                    type="button"
-                    className={`btn btn-icon ${emoji === em ? 'btn-primary' : 'btn-secondary'}`}
-                    onClick={() => setEmoji(em)}
-                  >
-                    {em}
-                  </button>
-                ))}
-              </div>
-              <div style={{ display: 'flex', gap: 8, marginTop: 6 }}>
-                {GOAL_COLORS.map((c) => (
-                  <button
-                    key={c}
-                    type="button"
-                    onClick={() => setColor(c)}
-                    aria-label={`Цвет ${c}`}
-                    style={{
-                      width: 28,
-                      height: 28,
-                      borderRadius: '50%',
-                      background: c,
-                      border: color === c ? '3px solid var(--text-primary)' : '2px solid transparent',
-                      cursor: 'pointer',
-                    }}
-                  />
-                ))}
-              </div>
+          <div className="field">
+            <label htmlFor="goal-deadline" className="field-label">
+              Целевая дата
+            </label>
+            <input
+              id="goal-deadline"
+              type="date"
+              className="input"
+              value={deadline}
+              onChange={(e) => setDeadline(e.target.value)}
+            />
+          </div>
+
+          <div className="field">
+            <span className="field-label">Иконка и цвет</span>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              {GOAL_EMOJIS.map((em) => (
+                <button
+                  key={em}
+                  type="button"
+                  className={`btn btn-icon ${emoji === em ? 'btn-primary' : 'btn-secondary'}`}
+                  onClick={() => setEmoji(em)}
+                  aria-label={`Иконка ${em}`}
+                  aria-pressed={emoji === em}
+                >
+                  {em}
+                </button>
+              ))}
             </div>
-
-            {formError && <span className="field-error">{formError}</span>}
-
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
-              <button type="button" className="btn btn-secondary" onClick={() => setShowCreate(false)}>
-                Отмена
-              </button>
-              <button type="submit" className="btn btn-primary">
-                Создать
-              </button>
+            <div style={{ display: 'flex', gap: 8, marginTop: 6 }}>
+              {GOAL_COLORS.map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  onClick={() => setColor(c)}
+                  aria-label={`Цвет ${c}`}
+                  aria-pressed={color === c}
+                  style={{
+                    width: 28,
+                    height: 28,
+                    borderRadius: '50%',
+                    background: c,
+                    border: color === c ? '3px solid var(--text-primary)' : '2px solid transparent',
+                    cursor: 'pointer',
+                  }}
+                />
+              ))}
             </div>
-          </form>
-        </div>
-      )}
+          </div>
+
+          {formError && <span className="field-error">{formError}</span>}
+
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
+            <button type="button" className="btn btn-secondary" onClick={() => setShowCreate(false)}>
+              Отмена
+            </button>
+            <button type="submit" className="btn btn-primary">
+              Создать
+            </button>
+          </div>
+        </form>
+      </Modal>
 
       {/* Contribute Modal */}
-      {activeGoal && (
-        <div className="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="contribute-title">
-          <form className="modal-card" onSubmit={handleContribute}>
+      <Modal
+        open={Boolean(activeGoal)}
+        onClose={() => setActiveGoalId(null)}
+        labelledBy="contribute-title"
+      >
+        {activeGoal && (
+          <form onSubmit={handleContribute} style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <h2 id="contribute-title" className="card-title">
                 Пополнить «{activeGoal.title}»
@@ -392,10 +400,10 @@ export const GoalsPage: React.FC = () => {
                 min="1"
                 step="any"
                 className="input tabular-nums"
-                placeholder={`5000 ${currencyMeta.symbol}`}
+                placeholder={settings.currency === 'USD' ? '$50' : `5000 ${currencyMeta.symbol}`}
                 value={depositInput}
                 onChange={(e) => setDepositInput(e.target.value)}
-                autoFocus
+                data-autofocus
               />
             </div>
 
@@ -405,7 +413,7 @@ export const GoalsPage: React.FC = () => {
                 checked={logExpense}
                 onChange={(e) => setLogExpense(e.target.checked)}
               />
-              Отразить перевод в истории операций («В копилку»)
+              Отразить перевод в истории операций («В копилку», не расходует лимит бюджета)
             </label>
 
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
@@ -417,8 +425,8 @@ export const GoalsPage: React.FC = () => {
               </button>
             </div>
           </form>
-        </div>
-      )}
+        )}
+      </Modal>
     </>
   );
 };

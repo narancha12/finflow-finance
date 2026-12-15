@@ -1,14 +1,17 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   AlertTriangle,
   ArrowDownRight,
   ArrowUpRight,
   CalendarClock,
+  ChevronDown,
+  ChevronUp,
   Eye,
   EyeOff,
   PiggyBank,
   Plus,
+  RotateCcw,
   Search,
   Trash2,
   TrendingUp,
@@ -18,20 +21,27 @@ import { getMonthKey } from '../data/seedData';
 import { useFinance } from '../context/FinanceContext';
 import { formatDateRu, formatMoney } from '../utils/format';
 
+const INITIAL_VISIBLE_COUNT = 12;
+
 export const DashboardPage: React.FC = () => {
   const { transactions, goals, recurring, settings, toggleHideBalance, deleteTransaction } =
     useFinance();
 
   const [filterType, setFilterType] = useState<'all' | 'income' | 'expense'>('all');
   const [search, setSearch] = useState('');
+  const [showAllTransactions, setShowAllTransactions] = useState(false);
 
   const currentMonth = getMonthKey();
 
+  useEffect(() => {
+    setShowAllTransactions(false);
+  }, [filterType, search]);
+
   const summary = useMemo(() => {
     let totalIncome = 0;
-    let totalExpense = 0;
+    let totalOutflow = 0;
     let monthIncome = 0;
-    let monthExpense = 0;
+    let monthSpending = 0;
 
     for (const tx of transactions) {
       const inCurrentMonth = tx.date.startsWith(currentMonth);
@@ -39,16 +49,21 @@ export const DashboardPage: React.FC = () => {
         totalIncome += tx.amount;
         if (inCurrentMonth) monthIncome += tx.amount;
       } else {
-        totalExpense += tx.amount;
-        if (inCurrentMonth) monthExpense += tx.amount;
+        totalOutflow += tx.amount;
+        // Transfers to own savings goals are not consumer spending
+        if (inCurrentMonth && tx.categoryId !== 'savings_transfer') {
+          monthSpending += tx.amount;
+        }
       }
     }
 
-    const balance = totalIncome - totalExpense;
+    const balance = totalIncome - totalOutflow;
     const savingsRate =
-      monthIncome > 0 ? Math.max(0, Math.round(((monthIncome - monthExpense) / monthIncome) * 100)) : 0;
+      monthIncome > 0
+        ? Math.max(0, Math.round(((monthIncome - monthSpending) / monthIncome) * 100))
+        : 0;
 
-    return { balance, monthIncome, monthExpense, savingsRate };
+    return { balance, monthIncome, monthExpense: monthSpending, savingsRate };
   }, [transactions, currentMonth]);
 
   const budgetPercent =
@@ -63,7 +78,7 @@ export const DashboardPage: React.FC = () => {
       .slice(0, 3);
   }, [recurring, currentMonth]);
 
-  const filteredTransactions = useMemo(() => {
+  const allFilteredTransactions = useMemo(() => {
     const q = search.trim().toLowerCase();
     return [...transactions]
       .sort((a, b) => b.date.localeCompare(a.date))
@@ -71,10 +86,21 @@ export const DashboardPage: React.FC = () => {
         if (filterType !== 'all' && tx.type !== filterType) return false;
         if (!q) return true;
         const cat = CATEGORY_MAP[tx.categoryId]?.label.toLowerCase() ?? '';
-        return tx.title.toLowerCase().includes(q) || cat.includes(q);
-      })
-      .slice(0, 12);
+        const note = tx.note?.toLowerCase() ?? '';
+        return tx.title.toLowerCase().includes(q) || cat.includes(q) || note.includes(q);
+      });
   }, [transactions, filterType, search]);
+
+  const visibleTransactions = useMemo(
+    () =>
+      showAllTransactions
+        ? allFilteredTransactions
+        : allFilteredTransactions.slice(0, INITIAL_VISIBLE_COUNT),
+    [allFilteredTransactions, showAllTransactions]
+  );
+
+  const hasActiveFilter = filterType !== 'all' || search.trim().length > 0;
+  const hiddenCount = Math.max(0, allFilteredTransactions.length - visibleTransactions.length);
 
   const topGoal = goals[0];
 
@@ -104,8 +130,9 @@ export const DashboardPage: React.FC = () => {
                 className="btn btn-hero btn-icon"
                 style={{ width: 30, height: 30, minHeight: 30 }}
                 onClick={toggleHideBalance}
-                aria-label={settings.hideBalance ? 'Показать баланс' : 'Скрыть баланс'}
-                title={settings.hideBalance ? 'Показать баланс' : 'Скрыть баланс'}
+                aria-label={settings.hideBalance ? 'Показать суммы' : 'Скрыть суммы'}
+                title={settings.hideBalance ? 'Показать суммы' : 'Скрыть суммы'}
+                aria-pressed={settings.hideBalance}
               >
                 {settings.hideBalance ? <EyeOff size={15} /> : <Eye size={15} />}
               </button>
@@ -151,13 +178,19 @@ export const DashboardPage: React.FC = () => {
       </section>
 
       {/* Budget & Quick Widgets */}
-      <div className="grid-asymmetric">
+      <div className="grid-asymmetric align-start">
         {/* Recent Transactions */}
         <section className="card" aria-label="Последние операции">
           <div className="card-header">
             <div>
               <h2 className="card-title">Последние операции</h2>
-              <span className="card-muted">Всего записей: {transactions.length}</span>
+              <span className="card-muted">
+                {hasActiveFilter
+                  ? `Найдено: ${allFilteredTransactions.length} из ${transactions.length}`
+                  : visibleTransactions.length < allFilteredTransactions.length
+                    ? `Показано ${visibleTransactions.length} из ${transactions.length}`
+                    : `Всего записей: ${transactions.length}`}
+              </span>
             </div>
             <div className="segmented" role="tablist" aria-label="Фильтр операций">
               {(
@@ -194,17 +227,19 @@ export const DashboardPage: React.FC = () => {
               aria-hidden="true"
             />
             <input
+              id="tx-search"
+              name="tx-search"
               type="search"
               className="input"
               style={{ paddingLeft: 40 }}
-              placeholder="Поиск по названию или категории..."
+              placeholder="Поиск по названию или категории"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               aria-label="Поиск операций"
             />
           </div>
 
-          {filteredTransactions.length === 0 ? (
+          {visibleTransactions.length === 0 ? (
             <div className="empty-state">
               <div className="empty-icon">
                 <Search size={22} />
@@ -215,51 +250,97 @@ export const DashboardPage: React.FC = () => {
                   Попробуйте сбросить фильтр или добавьте новую запись.
                 </p>
               </div>
-              <Link to="/add" className="btn btn-primary btn-sm">
-                Добавить операцию
-              </Link>
+              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'center' }}>
+                {hasActiveFilter && (
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => {
+                      setFilterType('all');
+                      setSearch('');
+                    }}
+                  >
+                    <RotateCcw size={14} />
+                    Сбросить фильтры
+                  </button>
+                )}
+                <Link to="/add" className="btn btn-primary btn-sm">
+                  Добавить операцию
+                </Link>
+              </div>
             </div>
           ) : (
-            <div className="tx-list">
-              {filteredTransactions.map((tx) => {
-                const cat = CATEGORY_MAP[tx.categoryId];
-                return (
-                  <div key={tx.id} className="tx-row">
-                    <div
-                      className="tx-icon"
-                      style={{ background: `${cat?.color ?? '#0f766e'}1a` }}
-                      aria-hidden="true"
-                    >
-                      {cat?.emoji ?? '💳'}
-                    </div>
-                    <div className="tx-info">
-                      <div className="tx-title">{tx.title}</div>
-                      <div className="tx-meta">
-                        <span>{cat?.label ?? 'Прочее'}</span>
-                        <span>•</span>
-                        <span>{formatDateRu(tx.date)}</span>
-                        <span>•</span>
-                        <span>{PAYMENT_METHOD_LABELS[tx.paymentMethod]}</span>
+            <>
+              <div className="tx-list">
+                {visibleTransactions.map((tx) => {
+                  const cat = CATEGORY_MAP[tx.categoryId];
+                  return (
+                    <div key={tx.id} className="tx-row">
+                      <div
+                        className="tx-icon"
+                        style={{ background: `${cat?.color ?? '#0f766e'}1a` }}
+                        aria-hidden="true"
+                      >
+                        {cat?.emoji ?? '💳'}
                       </div>
+                      <div className="tx-info">
+                        <div className="tx-header-line">
+                          <div className="tx-title" title={tx.title}>
+                            {tx.title}
+                          </div>
+                          <div className={`tx-amount tabular-nums ${tx.type}`}>
+                            {mask(
+                              formatMoney(tx.type === 'income' ? tx.amount : -tx.amount, settings.currency, {
+                                signed: true,
+                              })
+                            )}
+                          </div>
+                        </div>
+                        <div className="tx-meta">
+                          <span>{cat?.label ?? 'Прочее'}</span>
+                          <span className="tx-meta-sep" aria-hidden="true">•</span>
+                          <span>{formatDateRu(tx.date)}</span>
+                          <span className="tx-meta-sep tx-meta-sep-method" aria-hidden="true">•</span>
+                          <span className="tx-meta-method">{PAYMENT_METHOD_LABELS[tx.paymentMethod]}</span>
+                        </div>
+                        {tx.note && <div className="tx-note">📝 {tx.note}</div>}
+                      </div>
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-icon tx-delete-btn"
+                        onClick={() => deleteTransaction(tx.id)}
+                        aria-label={`Удалить операцию ${tx.title}`}
+                        title="Удалить"
+                      >
+                        <Trash2 size={16} />
+                      </button>
                     </div>
-                    <div className={`tx-amount tabular-nums ${tx.type}`}>
-                      {formatMoney(tx.type === 'income' ? tx.amount : -tx.amount, settings.currency, {
-                        signed: true,
-                      })}
-                    </div>
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-icon"
-                      onClick={() => deleteTransaction(tx.id)}
-                      aria-label={`Удалить операцию ${tx.title}`}
-                      title="Удалить"
-                    >
-                      <Trash2 size={16} />
-                    </button>
-                  </div>
-                );
-              })}
-            </div>
+                  );
+                })}
+              </div>
+
+              {allFilteredTransactions.length > INITIAL_VISIBLE_COUNT && (
+                <div style={{ marginTop: 14, display: 'flex', justifyContent: 'center' }}>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => setShowAllTransactions((prev) => !prev)}
+                  >
+                    {showAllTransactions ? (
+                      <>
+                        <ChevronUp size={15} />
+                        Свернуть список
+                      </>
+                    ) : (
+                      <>
+                        <ChevronDown size={15} />
+                        Показать все (ещё {hiddenCount})
+                      </>
+                    )}
+                  </button>
+                </div>
+              )}
+            </>
           )}
         </section>
 
@@ -274,16 +355,22 @@ export const DashboardPage: React.FC = () => {
               </Link>
             </div>
 
-            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8, gap: 8 }}>
               <span className="tabular-nums" style={{ fontWeight: 800, fontSize: '1.15rem' }}>
-                {formatMoney(summary.monthExpense, settings.currency)}
+                {mask(formatMoney(summary.monthExpense, settings.currency))}
               </span>
               <span className="card-muted tabular-nums">
-                из {formatMoney(settings.monthlyLimit, settings.currency)}
+                из {mask(formatMoney(settings.monthlyLimit, settings.currency))}
               </span>
             </div>
 
-            <div className="progress-track" role="progressbar" aria-valuenow={budgetPercent} aria-valuemin={0} aria-valuemax={100}>
+            <div
+              className="progress-track"
+              role="progressbar"
+              aria-valuenow={budgetPercent}
+              aria-valuemin={0}
+              aria-valuemax={100}
+            >
               <div
                 className={`progress-fill ${
                   budgetPercent >= 100 ? 'danger' : budgetPercent >= 80 ? 'warning' : ''
@@ -338,20 +425,21 @@ export const DashboardPage: React.FC = () => {
                       display: 'flex',
                       justifyContent: 'space-between',
                       alignItems: 'center',
+                      gap: 10,
                       padding: '10px 12px',
                       borderRadius: 'var(--radius-md)',
                       background: 'var(--bg-surface-elevated)',
                       border: '1px solid var(--border-subtle)',
                     }}
                   >
-                    <div>
+                    <div style={{ minWidth: 0 }}>
                       <div style={{ fontWeight: 700, fontSize: 'var(--step-sm)' }}>{item.title}</div>
                       <div className="card-muted" style={{ fontSize: 'var(--step-xs)' }}>
                         {item.dayOfMonth}-е число {item.autopay ? '• Автосписание' : ''}
                       </div>
                     </div>
-                    <div className="tabular-nums" style={{ fontWeight: 800, fontSize: 'var(--step-sm)' }}>
-                      {formatMoney(item.amount, settings.currency)}
+                    <div className="tabular-nums" style={{ fontWeight: 800, fontSize: 'var(--step-sm)', whiteSpace: 'nowrap' }}>
+                      {mask(formatMoney(item.amount, settings.currency))}
                     </div>
                   </div>
                 ))}
@@ -392,10 +480,10 @@ export const DashboardPage: React.FC = () => {
                 </div>
                 <div
                   className="card-muted tabular-nums"
-                  style={{ display: 'flex', justifyContent: 'space-between', marginTop: 8, fontSize: 'var(--step-xs)' }}
+                  style={{ display: 'flex', justifyContent: 'space-between', marginTop: 8, fontSize: 'var(--step-xs)', gap: 8 }}
                 >
-                  <span>Накоплено: {formatMoney(topGoal.currentAmount, settings.currency)}</span>
-                  <span>Цель: {formatMoney(topGoal.targetAmount, settings.currency)}</span>
+                  <span>Накоплено: {mask(formatMoney(topGoal.currentAmount, settings.currency))}</span>
+                  <span>Цель: {mask(formatMoney(topGoal.targetAmount, settings.currency))}</span>
                 </div>
               </div>
             ) : (

@@ -1,30 +1,52 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { ArrowDownRight, ArrowUpRight, Check, Trash2 } from 'lucide-react';
 import { CATEGORIES, CATEGORY_MAP, CURRENCIES, PAYMENT_METHOD_LABELS } from '../data/categories';
 import { useFinance } from '../context/FinanceContext';
-import type { PaymentMethod, TransactionType } from '../types/finance';
-import { convertToRub, formatDateRu, formatMoney, todayIso } from '../utils/format';
+import type { CurrencyCode, PaymentMethod, TransactionType } from '../types/finance';
+import {
+  convertToRub,
+  formatConvertedMoney,
+  formatDateRu,
+  formatMoney,
+  todayIso,
+} from '../utils/format';
 
-const QUICK_AMOUNTS_RUB = [500, 1500, 5000, 15000];
+const QUICK_AMOUNTS_BY_CURRENCY: Record<CurrencyCode, number[]> = {
+  RUB: [500, 1500, 5000, 15000],
+  USD: [5, 20, 50, 150],
+  EUR: [5, 20, 50, 150],
+  KZT: [2000, 5000, 20000, 50000],
+};
 
 export const AddTransactionPage: React.FC = () => {
-  const [searchParams] = useSearchParams();
-  const initialType: TransactionType =
+  const [searchParams, setSearchParams] = useSearchParams();
+  const paramType: TransactionType =
     searchParams.get('type') === 'income' ? 'income' : 'expense';
 
   const { addTransaction, deleteTransaction, transactions, settings } = useFinance();
 
-  const [type, setType] = useState<TransactionType>(initialType);
+  const [type, setType] = useState<TransactionType>(paramType);
   const [amountInput, setAmountInput] = useState('');
   const [categoryId, setCategoryId] = useState(
-    initialType === 'income' ? 'salary' : 'groceries'
+    paramType === 'income' ? 'salary' : 'groceries'
   );
   const [title, setTitle] = useState('');
   const [date, setDate] = useState(todayIso());
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('card');
   const [note, setNote] = useState('');
   const [errors, setErrors] = useState<{ amount?: string; title?: string }>({});
+
+  useEffect(() => {
+    const queryType = searchParams.get('type');
+    if (queryType === 'income' || queryType === 'expense') {
+      if (queryType !== type) {
+        setType(queryType);
+        const first = CATEGORIES.find((c) => c.type === queryType && c.id !== 'savings_transfer');
+        if (first) setCategoryId(first.id);
+      }
+    }
+  }, [searchParams, type]);
 
   const availableCategories = useMemo(
     () => CATEGORIES.filter((c) => c.type === type && c.id !== 'savings_transfer'),
@@ -33,17 +55,18 @@ export const AddTransactionPage: React.FC = () => {
 
   const handleTypeChange = (nextType: TransactionType) => {
     setType(nextType);
-    const first = CATEGORIES.find((c) => c.type === nextType);
+    setSearchParams({ type: nextType }, { replace: true });
+    const first = CATEGORIES.find((c) => c.type === nextType && c.id !== 'savings_transfer');
     if (first) setCategoryId(first.id);
     setErrors({});
   };
 
   const currencyMeta = CURRENCIES[settings.currency];
+  const quickPresets = QUICK_AMOUNTS_BY_CURRENCY[settings.currency];
 
-  const handleQuickAdd = (rubPreset: number) => {
-    const converted = Math.round(rubPreset * currencyMeta.rateFromRub);
-    const current = Number(amountInput) || 0;
-    setAmountInput(String(current + Math.max(1, converted)));
+  const handleQuickAdd = (presetInCurrency: number) => {
+    const current = Number(amountInput.replace(',', '.')) || 0;
+    setAmountInput(String(current + presetInCurrency));
     setErrors((prev) => ({ ...prev, amount: undefined }));
   };
 
@@ -88,6 +111,8 @@ export const AddTransactionPage: React.FC = () => {
     [transactions]
   );
 
+  const mask = (text: string) => (settings.hideBalance ? '••••••' : text);
+
   return (
     <>
       <div className="page-header">
@@ -99,7 +124,7 @@ export const AddTransactionPage: React.FC = () => {
         </div>
       </div>
 
-      <div className="grid-asymmetric">
+      <div className="grid-asymmetric align-start">
         {/* Form Card */}
         <form className="card" onSubmit={handleSubmit} noValidate>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-5)' }}>
@@ -140,7 +165,7 @@ export const AddTransactionPage: React.FC = () => {
                 min="0"
                 className={`input tabular-nums ${errors.amount ? 'input-error' : ''}`}
                 style={{ fontSize: '1.35rem', fontWeight: 800, minHeight: 54 }}
-                placeholder={`0 ${currencyMeta.symbol}`}
+                placeholder={settings.currency === 'USD' ? '$0' : `0 ${currencyMeta.symbol}`}
                 value={amountInput}
                 onChange={(e) => {
                   setAmountInput(e.target.value);
@@ -150,19 +175,16 @@ export const AddTransactionPage: React.FC = () => {
               {errors.amount && <span className="field-error">{errors.amount}</span>}
 
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 4 }}>
-                {QUICK_AMOUNTS_RUB.map((rub) => {
-                  const val = Math.max(1, Math.round(rub * currencyMeta.rateFromRub));
-                  return (
-                    <button
-                      key={rub}
-                      type="button"
-                      className="btn btn-secondary btn-sm tabular-nums"
-                      onClick={() => handleQuickAdd(rub)}
-                    >
-                      +{val.toLocaleString('ru-RU')} {currencyMeta.symbol}
-                    </button>
-                  );
-                })}
+                {quickPresets.map((val) => (
+                  <button
+                    key={val}
+                    type="button"
+                    className="btn btn-secondary btn-sm tabular-nums"
+                    onClick={() => handleQuickAdd(val)}
+                  >
+                    {formatConvertedMoney(val, settings.currency, { signed: true, whole: true })}
+                  </button>
+                ))}
               </div>
             </div>
 
@@ -275,7 +297,7 @@ export const AddTransactionPage: React.FC = () => {
               {recentAdded.map((tx) => {
                 const cat = CATEGORY_MAP[tx.categoryId];
                 return (
-                  <div key={tx.id} className="tx-row">
+                  <div key={tx.id} className="tx-row" style={{ gap: 12 }}>
                     <div
                       className="tx-icon"
                       style={{ background: `${cat?.color ?? '#0f766e'}1a`, width: 36, height: 36 }}
@@ -283,19 +305,24 @@ export const AddTransactionPage: React.FC = () => {
                       {cat?.emoji ?? '💳'}
                     </div>
                     <div className="tx-info">
-                      <div className="tx-title" style={{ fontSize: 'var(--step-sm)' }}>
-                        {tx.title}
+                      <div className="tx-header-line">
+                        <div className="tx-title" style={{ fontSize: 'var(--step-sm)' }} title={tx.title}>
+                          {tx.title}
+                        </div>
+                        <div className={`tx-amount tabular-nums ${tx.type}`} style={{ fontSize: 'var(--step-sm)' }}>
+                          {mask(
+                            formatMoney(tx.type === 'income' ? tx.amount : -tx.amount, settings.currency, {
+                              signed: true,
+                            })
+                          )}
+                        </div>
                       </div>
                       <div className="tx-meta">{formatDateRu(tx.date)}</div>
-                    </div>
-                    <div className={`tx-amount tabular-nums ${tx.type}`} style={{ fontSize: 'var(--step-sm)' }}>
-                      {formatMoney(tx.type === 'income' ? tx.amount : -tx.amount, settings.currency, {
-                        signed: true,
-                      })}
+                      {tx.note && <div className="tx-note">📝 {tx.note}</div>}
                     </div>
                     <button
                       type="button"
-                      className="btn btn-ghost btn-icon"
+                      className="btn btn-ghost btn-icon tx-delete-btn"
                       onClick={() => deleteTransaction(tx.id)}
                       aria-label={`Удалить ${tx.title}`}
                     >

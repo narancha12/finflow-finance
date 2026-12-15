@@ -38,8 +38,8 @@
   --bg-hover: #e5ebe4;
 
   --text-primary: #111815;
-  --text-secondary: #43524b;
-  --text-muted: #697871;
+  --text-secondary: #3d4d46;
+  --text-muted: #52635b;
   --text-inverse: #ffffff;
 
   --border-subtle: #e2e7e1;
@@ -50,12 +50,12 @@
   --accent-primary-hover: #0b5d57;
   --accent-primary-soft: rgba(15, 118, 110, 0.11);
 
-  --status-income: #059669;
-  --status-income-soft: rgba(5, 150, 105, 0.12);
-  --status-expense: #e11d48;
-  --status-expense-soft: rgba(225, 29, 72, 0.11);
-  --status-warning: #d97706;
-  --status-warning-soft: rgba(217, 119, 6, 0.13);
+  --status-income: #047857;
+  --status-income-soft: rgba(4, 120, 87, 0.12);
+  --status-expense: #be123c;
+  --status-expense-soft: rgba(190, 18, 60, 0.11);
+  --status-warning: #b45309;
+  --status-warning-soft: rgba(180, 83, 9, 0.13);
   --status-info: #2563eb;
   --status-info-soft: rgba(37, 99, 235, 0.11);
 

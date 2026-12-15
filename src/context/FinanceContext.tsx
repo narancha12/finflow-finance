@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
   createSeedGoals,
   createSeedRecurring,
@@ -26,6 +26,12 @@ interface PersistedState {
   settings: BudgetSettings;
 }
 
+interface ToastOptions {
+  actionLabel?: string;
+  onAction?: () => void;
+  durationMs?: number;
+}
+
 interface FinanceContextValue extends PersistedState {
   theme: 'light' | 'dark';
   toggleTheme: () => void;
@@ -45,7 +51,8 @@ interface FinanceContextValue extends PersistedState {
   resetDemoData: () => void;
   clearAllData: () => void;
   toasts: ToastItem[];
-  pushToast: (message: string, kind?: ToastItem['kind']) => void;
+  pushToast: (message: string, kind?: ToastItem['kind'], options?: ToastOptions) => void;
+  dismissToast: (id: string) => void;
 }
 
 const FinanceContext = createContext<FinanceContextValue | null>(null);
@@ -98,10 +105,24 @@ function getInitialTheme(): 'light' | 'dark' {
   return 'light';
 }
 
+function buildRecurringTxDate(monthKey: string, dayOfMonth: number): string {
+  if (monthKey === getMonthKey()) {
+    return todayIso();
+  }
+  const [y, m] = monthKey.split('-').map(Number);
+  if (!y || !m) return todayIso();
+  const daysInMonth = new Date(y, m, 0).getDate();
+  const safeDay = Math.min(Math.max(1, dayOfMonth), daysInMonth);
+  return `${monthKey}-${String(safeDay).padStart(2, '0')}`;
+}
+
 export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [state, setState] = useState<PersistedState>(loadInitialState);
   const [theme, setThemeState] = useState<'light' | 'dark'>(getInitialTheme);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
+
+  const stateRef = useRef(state);
+  stateRef.current = state;
 
   useEffect(() => {
     try {
@@ -120,13 +141,33 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }
   }, [theme]);
 
-  const pushToast = useCallback((message: string, kind: ToastItem['kind'] = 'success') => {
-    const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-    setToasts((prev) => [...prev, { id, message, kind }]);
-    window.setTimeout(() => {
-      setToasts((prev) => prev.filter((t) => t.id !== id));
-    }, 3200);
+  const dismissToast = useCallback((id: string) => {
+    setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
+
+  const pushToast = useCallback(
+    (message: string, kind: ToastItem['kind'] = 'success', options?: ToastOptions) => {
+      const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+      const item: ToastItem = {
+        id,
+        message,
+        kind,
+        actionLabel: options?.actionLabel,
+        onAction: options?.onAction
+          ? () => {
+              options.onAction?.();
+              setToasts((prev) => prev.filter((t) => t.id !== id));
+            }
+          : undefined,
+      };
+      setToasts((prev) => [...prev, item]);
+      const timeout = options?.durationMs ?? (options?.onAction ? 5200 : 3200);
+      window.setTimeout(() => {
+        setToasts((prev) => prev.filter((t) => t.id !== id));
+      }, timeout);
+    },
+    []
+  );
 
   const setTheme = useCallback((next: 'light' | 'dark') => setThemeState(next), []);
   const toggleTheme = useCallback(
@@ -148,11 +189,27 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const deleteTransaction = useCallback(
     (id: string) => {
+      const current = stateRef.current.transactions;
+      const idx = current.findIndex((t) => t.id === id);
+      if (idx === -1) return;
+      const removed = current[idx];
+
       setState((prev) => ({
         ...prev,
         transactions: prev.transactions.filter((t) => t.id !== id),
       }));
-      pushToast('Операция удалена', 'info');
+
+      pushToast(`Операция «${removed.title}» удалена`, 'info', {
+        actionLabel: 'Отменить',
+        onAction: () => {
+          setState((prev) => {
+            if (prev.transactions.some((t) => t.id === removed.id)) return prev;
+            const next = [...prev.transactions];
+            next.splice(Math.min(idx, next.length), 0, removed);
+            return { ...prev, transactions: next };
+          });
+        },
+      });
     },
     [pushToast]
   );
@@ -172,13 +229,12 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const contributeGoal = useCallback(
     (goalId: string, amountRub: number, logAsTransaction = true) => {
       if (amountRub <= 0) return;
-      let goalTitle = '';
+      const targetGoal = stateRef.current.goals.find((g) => g.id === goalId);
+      const goalTitle = targetGoal?.title ?? 'Копилка';
       setState((prev) => {
-        const goals = prev.goals.map((g) => {
-          if (g.id !== goalId) return g;
-          goalTitle = g.title;
-          return { ...g, currentAmount: g.currentAmount + amountRub };
-        });
+        const goals = prev.goals.map((g) =>
+          g.id === goalId ? { ...g, currentAmount: g.currentAmount + amountRub } : g
+        );
         const transactions = logAsTransaction
           ? [
               {
@@ -186,7 +242,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
                 type: 'expense' as const,
                 amount: amountRub,
                 categoryId: 'savings_transfer',
-                title: `Пополнение цели: ${goalTitle || 'Копилка'}`,
+                title: `Пополнение цели: ${goalTitle}`,
                 date: todayIso(),
                 paymentMethod: 'savings' as const,
               },
@@ -202,11 +258,27 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const deleteGoal = useCallback(
     (goalId: string) => {
+      const current = stateRef.current.goals;
+      const idx = current.findIndex((g) => g.id === goalId);
+      if (idx === -1) return;
+      const removed = current[idx];
+
       setState((prev) => ({
         ...prev,
         goals: prev.goals.filter((g) => g.id !== goalId),
       }));
-      pushToast('Цель удалена', 'info');
+
+      pushToast(`Цель «${removed.title}» удалена`, 'info', {
+        actionLabel: 'Отменить',
+        onAction: () => {
+          setState((prev) => {
+            if (prev.goals.some((g) => g.id === removed.id)) return prev;
+            const next = [...prev.goals];
+            next.splice(Math.min(idx, next.length), 0, removed);
+            return { ...prev, goals: next };
+          });
+        },
+      });
     },
     [pushToast]
   );
@@ -225,14 +297,18 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const toggleRecurringPaid = useCallback(
     (id: string, monthKey: string = getMonthKey()) => {
-      let markedPaid = false;
+      const targetItem = stateRef.current.recurring.find((r) => r.id === id);
+      if (!targetItem) return;
+
+      const wasPaid = targetItem.paidMonths.includes(monthKey);
+      const markedPaid = !wasPaid;
+      const recurringKey = `${id}_${monthKey}`;
+      const legacyTitle = `${targetItem.title} (регулярный платёж)`;
+
       setState((prev) => {
-        let targetItem: RecurringPayment | undefined;
         const recurring = prev.recurring.map((r) => {
           if (r.id !== id) return r;
-          targetItem = r;
           const isPaid = r.paidMonths.includes(monthKey);
-          markedPaid = !isPaid;
           return {
             ...r,
             paidMonths: isPaid
@@ -242,24 +318,53 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
         });
 
         let transactions = prev.transactions;
-        if (markedPaid && targetItem) {
-          transactions = [
-            {
-              id: `tx-rec-${Date.now()}`,
-              type: 'expense',
-              amount: targetItem.amount,
-              categoryId: targetItem.categoryId,
-              title: `${targetItem.title} (регулярный платёж)`,
-              date: todayIso(),
-              paymentMethod: 'card',
-            },
-            ...prev.transactions,
-          ];
+        if (markedPaid) {
+          const alreadyExists = prev.transactions.some(
+            (tx) =>
+              tx.recurringKey === recurringKey ||
+              (tx.title === legacyTitle &&
+                tx.date.startsWith(monthKey) &&
+                tx.amount === targetItem.amount)
+          );
+          if (!alreadyExists) {
+            transactions = [
+              {
+                id: `tx-rec-${Date.now()}`,
+                type: 'expense',
+                amount: targetItem.amount,
+                categoryId: targetItem.categoryId,
+                title: legacyTitle,
+                date: buildRecurringTxDate(monthKey, targetItem.dayOfMonth),
+                paymentMethod: 'card',
+                recurringKey,
+              },
+              ...prev.transactions,
+            ];
+          }
+        } else {
+          let removedOneLegacy = false;
+          transactions = prev.transactions.filter((tx) => {
+            if (tx.recurringKey === recurringKey) return false;
+            if (
+              !tx.recurringKey &&
+              !removedOneLegacy &&
+              tx.title === legacyTitle &&
+              tx.date.startsWith(monthKey) &&
+              tx.amount === targetItem.amount
+            ) {
+              removedOneLegacy = true;
+              return false;
+            }
+            return true;
+          });
         }
         return { ...prev, recurring, transactions };
       });
+
       pushToast(
-        markedPaid ? 'Платёж отмечен оплаченным и добавлен в расходы' : 'Отметка оплаты снята',
+        markedPaid
+          ? 'Платёж отмечен оплаченным и добавлен в расходы'
+          : 'Отметка оплаты снята, связанный расход удалён',
         markedPaid ? 'success' : 'info'
       );
     },
@@ -268,11 +373,27 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const deleteRecurring = useCallback(
     (id: string) => {
+      const current = stateRef.current.recurring;
+      const idx = current.findIndex((r) => r.id === id);
+      if (idx === -1) return;
+      const removed = current[idx];
+
       setState((prev) => ({
         ...prev,
         recurring: prev.recurring.filter((r) => r.id !== id),
       }));
-      pushToast('Регулярный платёж удалён', 'info');
+
+      pushToast(`Платёж «${removed.title}» удалён`, 'info', {
+        actionLabel: 'Отменить',
+        onAction: () => {
+          setState((prev) => {
+            if (prev.recurring.some((r) => r.id === removed.id)) return prev;
+            const next = [...prev.recurring];
+            next.splice(Math.min(idx, next.length), 0, removed);
+            return { ...prev, recurring: next };
+          });
+        },
+      });
     },
     [pushToast]
   );
@@ -285,15 +406,12 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     [pushToast]
   );
 
-  const updateMonthlyLimit = useCallback(
-    (monthlyLimit: number) => {
-      setState((prev) => ({
-        ...prev,
-        settings: { ...prev.settings, monthlyLimit: Math.max(0, monthlyLimit) },
-      }));
-    },
-    []
-  );
+  const updateMonthlyLimit = useCallback((monthlyLimit: number) => {
+    setState((prev) => ({
+      ...prev,
+      settings: { ...prev.settings, monthlyLimit: Math.max(0, monthlyLimit) },
+    }));
+  }, []);
 
   const updateCategoryLimit = useCallback((categoryId: string, limitRub: number) => {
     setState((prev) => ({
@@ -357,6 +475,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
       clearAllData,
       toasts,
       pushToast,
+      dismissToast,
     }),
     [
       state,
@@ -379,6 +498,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
       clearAllData,
       toasts,
       pushToast,
+      dismissToast,
     ]
   );
 

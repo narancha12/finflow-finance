@@ -21,6 +21,7 @@ export interface Transaction {
   date: string; // YYYY-MM-DD
   paymentMethod: PaymentMethod;
   note?: string;
+  recurringKey?: string; // `${recurringId}_${YYYY-MM}` to link recurring payment & prevent duplicates
 }
 
 export interface SavingsGoal {
@@ -54,4 +55,6 @@ export interface ToastItem {
   id: string;
   message: string;
   kind?: 'success' | 'info' | 'warning';
+  actionLabel?: string;
+  onAction?: () => void;
 }

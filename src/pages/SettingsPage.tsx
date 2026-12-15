@@ -10,6 +10,7 @@ import {
   Sun,
   Trash2,
 } from 'lucide-react';
+import { CategoryIcon } from '../components/CategoryIcon';
 import { ConfirmDialog } from '../components/Modal';
 import { CATEGORIES, CURRENCIES } from '../data/categories';
 import { useFinance } from '../context/FinanceContext';
@@ -137,22 +138,23 @@ export const SettingsPage: React.FC = () => {
                     aria-pressed={active}
                   >
                     <span
+                      className="mono-code"
                       style={{
-                        width: 32,
-                        height: 32,
+                        width: 34,
+                        height: 34,
                         borderRadius: 10,
                         background: active ? 'var(--accent-primary)' : 'var(--bg-muted)',
                         color: active ? 'var(--text-inverse)' : 'var(--text-primary)',
                         display: 'grid',
                         placeItems: 'center',
-                        fontWeight: 800,
+                        fontWeight: 600,
                       }}
                     >
                       {item.symbol}
                     </span>
                     <div style={{ textAlign: 'left' }}>
-                      <div style={{ fontWeight: 800 }}>{item.code}</div>
-                      <div style={{ fontSize: 11, opacity: 0.78 }}>{item.name.split(' (')[0]}</div>
+                      <div className="mono-code" style={{ fontWeight: 600 }}>{item.code}</div>
+                      <div style={{ fontSize: 11, opacity: 0.8 }}>{item.name.split(' (')[0]}</div>
                     </div>
                   </button>
                 );
@@ -300,8 +302,15 @@ export const SettingsPage: React.FC = () => {
         <div className="grid-3">
           {expenseCategories.map((cat) => (
             <div key={cat.id} className="field">
-              <label htmlFor={`limit-${cat.id}`} className="field-label">
-                {cat.emoji} {cat.label}
+              <label
+                htmlFor={`limit-${cat.id}`}
+                className="field-label"
+                style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}
+              >
+                <span style={{ color: cat.color, display: 'inline-flex' }} aria-hidden="true">
+                  <CategoryIcon categoryId={cat.id} size={15} />
+                </span>
+                <span>{cat.label}</span>
               </label>
               <input
                 id={`limit-${cat.id}`}

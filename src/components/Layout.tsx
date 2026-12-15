@@ -70,7 +70,7 @@ export const Layout: React.FC = () => {
               {theme === 'light' ? <Moon size={16} /> : <Sun size={16} />}
               {theme === 'light' ? 'Тёмная тема' : 'Светлая тема'}
             </span>
-            <span className="badge badge-muted">{settings.currency}</span>
+            <span className="badge badge-muted mono-code">{settings.currency}</span>
           </button>
         </div>
       </aside>
@@ -88,7 +88,7 @@ export const Layout: React.FC = () => {
           </div>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <span className="badge badge-muted">{settings.currency}</span>
+          <span className="badge badge-muted mono-code">{settings.currency}</span>
           <button
             type="button"
             className="btn btn-secondary btn-icon"
@@ -102,7 +102,7 @@ export const Layout: React.FC = () => {
 
       {/* Page Body */}
       <main className="main-content">
-        <div className="page-container">
+        <div key={location.pathname} className="page-container">
           <Outlet />
         </div>
       </main>

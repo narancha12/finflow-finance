@@ -13,9 +13,11 @@ import {
   Plus,
   RotateCcw,
   Search,
+  StickyNote,
   Trash2,
   TrendingUp,
 } from 'lucide-react';
+import { CategoryIcon, GoalIcon } from '../components/CategoryIcon';
 import { CATEGORY_MAP, PAYMENT_METHOD_LABELS } from '../data/categories';
 import { getMonthKey } from '../data/seedData';
 import { useFinance } from '../context/FinanceContext';
@@ -155,19 +157,19 @@ export const DashboardPage: React.FC = () => {
         </div>
 
         <div className="hero-stats">
-          <div>
+          <div className="hero-stat-item">
             <div className="hero-stat-label">Доходы за месяц</div>
             <div className="hero-stat-value tabular-nums">
               {mask(formatMoney(summary.monthIncome, settings.currency, { signed: true }))}
             </div>
           </div>
-          <div>
+          <div className="hero-stat-item">
             <div className="hero-stat-label">Расходы за месяц</div>
             <div className="hero-stat-value tabular-nums">
               {mask(formatMoney(-summary.monthExpense, settings.currency, { signed: true }))}
             </div>
           </div>
-          <div>
+          <div className="hero-stat-item">
             <div className="hero-stat-label">Норма сбережений</div>
             <div className="hero-stat-value tabular-nums" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
               <TrendingUp size={17} />
@@ -278,10 +280,13 @@ export const DashboardPage: React.FC = () => {
                     <div key={tx.id} className="tx-row">
                       <div
                         className="tx-icon"
-                        style={{ background: `${cat?.color ?? '#0f766e'}1a` }}
+                        style={{
+                          background: `${cat?.color ?? '#0f5c52'}16`,
+                          color: cat?.color ?? 'var(--accent-primary)',
+                        }}
                         aria-hidden="true"
                       >
-                        {cat?.emoji ?? '💳'}
+                        <CategoryIcon categoryId={tx.categoryId} size={18} />
                       </div>
                       <div className="tx-info">
                         <div className="tx-header-line">
@@ -303,7 +308,12 @@ export const DashboardPage: React.FC = () => {
                           <span className="tx-meta-sep tx-meta-sep-method" aria-hidden="true">•</span>
                           <span className="tx-meta-method">{PAYMENT_METHOD_LABELS[tx.paymentMethod]}</span>
                         </div>
-                        {tx.note && <div className="tx-note">📝 {tx.note}</div>}
+                        {tx.note && (
+                          <div className="tx-note" title={tx.note}>
+                            <StickyNote size={12} aria-hidden="true" />
+                            <span>{tx.note}</span>
+                          </div>
+                        )}
                       </div>
                       <button
                         type="button"
@@ -419,26 +429,14 @@ export const DashboardPage: React.FC = () => {
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                 {upcomingPayments.map((item) => (
-                  <div
-                    key={item.id}
-                    style={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      gap: 10,
-                      padding: '10px 12px',
-                      borderRadius: 'var(--radius-md)',
-                      background: 'var(--bg-surface-elevated)',
-                      border: '1px solid var(--border-subtle)',
-                    }}
-                  >
+                  <div key={item.id} className="widget-list-row">
                     <div style={{ minWidth: 0 }}>
-                      <div style={{ fontWeight: 700, fontSize: 'var(--step-sm)' }}>{item.title}</div>
+                      <div style={{ fontWeight: 600, fontSize: 'var(--step-sm)' }}>{item.title}</div>
                       <div className="card-muted" style={{ fontSize: 'var(--step-xs)' }}>
                         {item.dayOfMonth}-е число {item.autopay ? '• Автосписание' : ''}
                       </div>
                     </div>
-                    <div className="tabular-nums" style={{ fontWeight: 800, fontSize: 'var(--step-sm)', whiteSpace: 'nowrap' }}>
+                    <div className="tabular-nums" style={{ fontWeight: 700, fontSize: 'var(--step-sm)', whiteSpace: 'nowrap' }}>
                       {mask(formatMoney(item.amount, settings.currency))}
                     </div>
                   </div>
@@ -461,9 +459,22 @@ export const DashboardPage: React.FC = () => {
 
             {topGoal ? (
               <div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-                  <div style={{ fontWeight: 700 }}>
-                    {topGoal.emoji} {topGoal.title}
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10, gap: 10 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontWeight: 600, minWidth: 0 }}>
+                    <span
+                      className="tx-icon"
+                      style={{
+                        width: 34,
+                        height: 34,
+                        background: `${topGoal.color}18`,
+                        color: topGoal.color,
+                      }}
+                    >
+                      <GoalIcon emoji={topGoal.emoji} size={17} />
+                    </span>
+                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      {topGoal.title}
+                    </span>
                   </div>
                   <span className="badge badge-income tabular-nums">
                     {Math.min(100, Math.round((topGoal.currentAmount / topGoal.targetAmount) * 100))}%

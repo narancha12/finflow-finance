@@ -13,6 +13,7 @@ import {
   YAxis,
 } from 'recharts';
 import { BarChart3, PieChart as PieIcon, TrendingDown, TrendingUp } from 'lucide-react';
+import { CategoryIcon } from '../components/CategoryIcon';
 import { CATEGORY_MAP } from '../data/categories';
 import { getMonthKey } from '../data/seedData';
 import { useFinance } from '../context/FinanceContext';
@@ -175,49 +176,70 @@ export const AnalyticsPage: React.FC = () => {
 
       {/* KPI Row */}
       <div className="grid-3">
-        <div className="card">
-          <div className="card-muted" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-            <TrendingUp size={15} color="var(--status-income)" />
-            Чистый поток (Net)
+        <div className="card kpi-card">
+          <div className="kpi-top">
+            <span className="card-muted">Чистый поток (Net)</span>
+            <span
+              className="kpi-icon-badge"
+              style={{
+                background: kpis.net >= 0 ? 'var(--status-income-soft)' : 'var(--status-expense-soft)',
+                color: kpis.net >= 0 ? 'var(--status-income)' : 'var(--status-expense)',
+              }}
+              aria-hidden="true"
+            >
+              <TrendingUp size={16} />
+            </span>
           </div>
           <div
-            className="tabular-nums"
+            className="kpi-value tabular-nums"
             style={{
-              fontSize: '1.5rem',
-              fontWeight: 800,
-              marginTop: 6,
               color: kpis.net >= 0 ? 'var(--status-income)' : 'var(--status-expense)',
             }}
           >
             {mask(formatMoney(kpis.net, settings.currency, { signed: true }))}
           </div>
-          <div className="card-muted" style={{ fontSize: 'var(--step-xs)', marginTop: 4 }}>
+          <div className="card-muted tabular-nums" style={{ fontSize: 'var(--step-xs)' }}>
             Доходы: {mask(formatMoney(kpis.income, settings.currency))}
           </div>
         </div>
 
-        <div className="card">
-          <div className="card-muted" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-            <TrendingDown size={15} color="var(--status-expense)" />
-            Средний расход в день
+        <div className="card kpi-card">
+          <div className="kpi-top">
+            <span className="card-muted">Средний расход в день</span>
+            <span
+              className="kpi-icon-badge"
+              style={{ background: 'var(--status-expense-soft)', color: 'var(--status-expense)' }}
+              aria-hidden="true"
+            >
+              <TrendingDown size={16} />
+            </span>
           </div>
-          <div className="tabular-nums" style={{ fontSize: '1.5rem', fontWeight: 800, marginTop: 6 }}>
+          <div className="kpi-value tabular-nums">
             {mask(formatMoney(kpis.avgDailyExpense, settings.currency))}
           </div>
-          <div className="card-muted" style={{ fontSize: 'var(--step-xs)', marginTop: 4 }}>
+          <div className="card-muted tabular-nums" style={{ fontSize: 'var(--step-xs)' }}>
             Всего трат: {mask(formatMoney(kpis.expense, settings.currency))}
           </div>
         </div>
 
-        <div className="card">
-          <div className="card-muted" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-            <PieIcon size={15} color="var(--accent-primary)" />
-            Главная категория трат
+        <div className="card kpi-card">
+          <div className="kpi-top">
+            <span className="card-muted">Главная категория трат</span>
+            <span
+              className="kpi-icon-badge"
+              style={{
+                background: topCategory ? `${topCategory.color}18` : 'var(--accent-primary-soft)',
+                color: topCategory ? topCategory.color : 'var(--accent-primary)',
+              }}
+              aria-hidden="true"
+            >
+              {topCategory ? <CategoryIcon categoryId={topCategory.id} size={16} /> : <PieIcon size={16} />}
+            </span>
           </div>
-          <div style={{ fontSize: '1.25rem', fontWeight: 800, marginTop: 8 }}>
-            {topCategory ? `${topCategory.emoji} ${topCategory.name}` : 'Нет данных'}
+          <div className="kpi-value" style={{ fontSize: '1.25rem' }}>
+            {topCategory ? topCategory.name : 'Нет данных'}
           </div>
-          <div className="card-muted tabular-nums" style={{ fontSize: 'var(--step-xs)', marginTop: 4 }}>
+          <div className="card-muted tabular-nums" style={{ fontSize: 'var(--step-xs)' }}>
             {topCategory
               ? `${mask(formatMoney(topCategory.amountRub, settings.currency))} (${topCategory.share}% от расходов)`
               : 'Добавьте расходы для анализа'}
@@ -234,7 +256,7 @@ export const AnalyticsPage: React.FC = () => {
               <BarChart3 size={18} color="var(--accent-primary)" />
               Доходы и расходы по месяцам
             </h2>
-            <span className="badge badge-muted">{settings.currency}</span>
+            <span className="badge badge-muted mono-code">{settings.currency}</span>
           </div>
 
           {monthlyData.length === 0 ? (
@@ -264,7 +286,10 @@ export const AnalyticsPage: React.FC = () => {
                     labelStyle={tooltipStyles.labelStyle}
                     itemStyle={tooltipStyles.itemStyle}
                   />
-                  <Legend wrapperStyle={{ fontSize: '12px', paddingTop: 8 }} />
+                  <Legend
+                    wrapperStyle={{ fontSize: '12px', paddingTop: 8 }}
+                    formatter={(value) => <span style={{ color: 'var(--text-secondary)' }}>{value}</span>}
+                  />
                   <Bar
                     dataKey="income"
                     name="Доходы"
@@ -322,7 +347,10 @@ export const AnalyticsPage: React.FC = () => {
                     labelStyle={tooltipStyles.labelStyle}
                     itemStyle={tooltipStyles.itemStyle}
                   />
-                  <Legend wrapperStyle={{ fontSize: '11px', paddingTop: 4 }} />
+                  <Legend
+                    wrapperStyle={{ fontSize: '11px', paddingTop: 4 }}
+                    formatter={(value) => <span style={{ color: 'var(--text-secondary)' }}>{value}</span>}
+                  />
                 </PieChart>
               </ResponsiveContainer>
             </div>
@@ -367,20 +395,21 @@ export const AnalyticsPage: React.FC = () => {
                       flexWrap: 'wrap',
                     }}
                   >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700, flexWrap: 'wrap' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 9, fontWeight: 600, flexWrap: 'wrap' }}>
                       <span
+                        className="tx-icon"
                         style={{
-                          width: 10,
-                          height: 10,
-                          borderRadius: '50%',
-                          background: cat.color,
-                          display: 'inline-block',
-                          flexShrink: 0,
+                          width: 30,
+                          height: 30,
+                          borderRadius: 9,
+                          background: `${cat.color}16`,
+                          color: cat.color,
                         }}
-                      />
-                      <span>
-                        {cat.emoji} {cat.name}
+                        aria-hidden="true"
+                      >
+                        <CategoryIcon categoryId={cat.id} size={15} />
                       </span>
+                      <span>{cat.name}</span>
                       <span className="badge badge-muted tabular-nums">{cat.share}% от трат</span>
                       {showLimit && (
                         <span className={`badge ${limitBadgeClass} tabular-nums`}>

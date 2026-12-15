@@ -1,12 +1,12 @@
 import React, { useMemo, useState } from 'react';
 import { Calendar, PiggyBank, Plus, Sparkles, Trash2, X } from 'lucide-react';
+import { GOAL_ICON_OPTIONS, GoalIcon } from '../components/CategoryIcon';
 import { Modal } from '../components/Modal';
 import { CURRENCIES } from '../data/categories';
 import { useFinance } from '../context/FinanceContext';
 import { convertToRub, formatDateRu, formatMoney } from '../utils/format';
 
-const GOAL_EMOJIS = ['🛡️', '💻', '✈️', '🚗', '🏠', '🎓', '💍', '📱'];
-const GOAL_COLORS = ['#0f766e', '#2563eb', '#ea580c', '#7c3aed', '#db2777', '#047857'];
+const GOAL_COLORS = ['#0f5c52', '#1d4ed8', '#b45309', '#7c3aed', '#be123c', '#047857'];
 
 function monthsUntil(isoDate: string): number {
   const now = new Date();
@@ -28,7 +28,7 @@ export const GoalsPage: React.FC = () => {
     d.setMonth(d.getMonth() + 6);
     return d.toISOString().slice(0, 10);
   });
-  const [emoji, setEmoji] = useState(GOAL_EMOJIS[0]);
+  const [emoji, setEmoji] = useState(GOAL_ICON_OPTIONS[0].value);
   const [color, setColor] = useState(GOAL_COLORS[0]);
   const [formError, setFormError] = useState('');
 
@@ -157,14 +157,20 @@ export const GoalsPage: React.FC = () => {
             const completed = remaining === 0;
 
             return (
-              <article key={goal.id} className="card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+              <article key={goal.id} className="card card-interactive" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                     <div
                       className="tx-icon"
-                      style={{ background: `${goal.color}1f`, fontSize: '1.35rem', width: 46, height: 46 }}
+                      style={{
+                        background: `${goal.color}18`,
+                        color: goal.color,
+                        width: 46,
+                        height: 46,
+                      }}
+                      aria-hidden="true"
                     >
-                      {goal.emoji}
+                      <GoalIcon emoji={goal.emoji} size={22} />
                     </div>
                     <div>
                       <h3 className="card-title">{goal.title}</h3>
@@ -321,16 +327,17 @@ export const GoalsPage: React.FC = () => {
           <div className="field">
             <span className="field-label">Иконка и цвет</span>
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-              {GOAL_EMOJIS.map((em) => (
+              {GOAL_ICON_OPTIONS.map((opt) => (
                 <button
-                  key={em}
+                  key={opt.value}
                   type="button"
-                  className={`btn btn-icon ${emoji === em ? 'btn-primary' : 'btn-secondary'}`}
-                  onClick={() => setEmoji(em)}
-                  aria-label={`Иконка ${em}`}
-                  aria-pressed={emoji === em}
+                  className={`btn btn-icon ${emoji === opt.value ? 'btn-primary' : 'btn-secondary'}`}
+                  onClick={() => setEmoji(opt.value)}
+                  aria-label={opt.label}
+                  title={opt.label}
+                  aria-pressed={emoji === opt.value}
                 >
-                  {em}
+                  <GoalIcon emoji={opt.value} size={18} />
                 </button>
               ))}
             </div>

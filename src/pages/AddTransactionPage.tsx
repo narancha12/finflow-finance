@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { ArrowDownRight, ArrowUpRight, Check, Trash2 } from 'lucide-react';
+import { ArrowDownRight, ArrowUpRight, Check, StickyNote, Trash2 } from 'lucide-react';
+import { CategoryIcon } from '../components/CategoryIcon';
 import { CATEGORIES, CATEGORY_MAP, CURRENCIES, PAYMENT_METHOD_LABELS } from '../data/categories';
 import { useFinance } from '../context/FinanceContext';
 import type { CurrencyCode, PaymentMethod, TransactionType } from '../types/finance';
@@ -163,8 +164,7 @@ export const AddTransactionPage: React.FC = () => {
                 inputMode="decimal"
                 step="any"
                 min="0"
-                className={`input tabular-nums ${errors.amount ? 'input-error' : ''}`}
-                style={{ fontSize: '1.35rem', fontWeight: 800, minHeight: 54 }}
+                className={`input amount-input-hero tabular-nums ${errors.amount ? 'input-error' : ''}`}
                 placeholder={settings.currency === 'USD' ? '$0' : `0 ${currencyMeta.symbol}`}
                 value={amountInput}
                 onChange={(e) => {
@@ -201,8 +201,15 @@ export const AddTransactionPage: React.FC = () => {
                     className={`category-chip ${categoryId === cat.id ? 'selected' : ''}`}
                     onClick={() => setCategoryId(cat.id)}
                   >
-                    <span style={{ fontSize: '1.25rem' }} aria-hidden="true">
-                      {cat.emoji}
+                    <span
+                      className="category-chip-icon"
+                      style={{
+                        background: categoryId === cat.id ? 'var(--accent-primary)' : `${cat.color}16`,
+                        color: categoryId === cat.id ? 'var(--text-inverse)' : cat.color,
+                      }}
+                      aria-hidden="true"
+                    >
+                      <CategoryIcon categoryId={cat.id} size={17} />
                     </span>
                     <span>{cat.label}</span>
                   </button>
@@ -300,9 +307,15 @@ export const AddTransactionPage: React.FC = () => {
                   <div key={tx.id} className="tx-row" style={{ gap: 12 }}>
                     <div
                       className="tx-icon"
-                      style={{ background: `${cat?.color ?? '#0f766e'}1a`, width: 36, height: 36 }}
+                      style={{
+                        background: `${cat?.color ?? '#0f5c52'}16`,
+                        color: cat?.color ?? 'var(--accent-primary)',
+                        width: 36,
+                        height: 36,
+                      }}
+                      aria-hidden="true"
                     >
-                      {cat?.emoji ?? '💳'}
+                      <CategoryIcon categoryId={tx.categoryId} size={16} />
                     </div>
                     <div className="tx-info">
                       <div className="tx-header-line">
@@ -318,7 +331,12 @@ export const AddTransactionPage: React.FC = () => {
                         </div>
                       </div>
                       <div className="tx-meta">{formatDateRu(tx.date)}</div>
-                      {tx.note && <div className="tx-note">📝 {tx.note}</div>}
+                      {tx.note && (
+                        <div className="tx-note" title={tx.note}>
+                          <StickyNote size={12} aria-hidden="true" />
+                          <span>{tx.note}</span>
+                        </div>
+                      )}
                     </div>
                     <button
                       type="button"

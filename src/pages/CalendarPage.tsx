@@ -10,8 +10,9 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+import { CategoryIcon } from '../components/CategoryIcon';
 import { Modal } from '../components/Modal';
-import { CATEGORIES, CATEGORY_MAP, CURRENCIES } from '../data/categories';
+import { CATEGORIES, CURRENCIES } from '../data/categories';
 import { getMonthKey } from '../data/seedData';
 import { useFinance } from '../context/FinanceContext';
 import { convertToRub, formatMoney } from '../utils/format';
@@ -146,36 +147,57 @@ export const CalendarPage: React.FC = () => {
 
       {/* KPI Strip */}
       <div className="grid-3">
-        <div className="card">
-          <div className="card-muted">Всего в месяц</div>
-          <div className="tabular-nums" style={{ fontSize: '1.45rem', fontWeight: 800, marginTop: 6 }}>
+        <div className="card kpi-card">
+          <div className="kpi-top">
+            <span className="card-muted">Всего в месяц</span>
+            <span
+              className="kpi-icon-badge"
+              style={{ background: 'var(--accent-primary-soft)', color: 'var(--accent-primary)' }}
+              aria-hidden="true"
+            >
+              <CalendarClock size={16} />
+            </span>
+          </div>
+          <div className="kpi-value tabular-nums">
             {mask(formatMoney(totals.total, settings.currency))}
           </div>
-          <div className="card-muted" style={{ fontSize: 'var(--step-xs)', marginTop: 4 }}>
+          <div className="card-muted" style={{ fontSize: 'var(--step-xs)' }}>
             Подписок и счетов: {recurring.length}
           </div>
         </div>
-        <div className="card">
-          <div className="card-muted">Уже оплачено</div>
-          <div
-            className="tabular-nums"
-            style={{ fontSize: '1.45rem', fontWeight: 800, marginTop: 6, color: 'var(--status-income)' }}
-          >
+        <div className="card kpi-card">
+          <div className="kpi-top">
+            <span className="card-muted">Уже оплачено</span>
+            <span
+              className="kpi-icon-badge"
+              style={{ background: 'var(--status-income-soft)', color: 'var(--status-income)' }}
+              aria-hidden="true"
+            >
+              <CheckCircle2 size={16} />
+            </span>
+          </div>
+          <div className="kpi-value tabular-nums" style={{ color: 'var(--status-income)' }}>
             {mask(formatMoney(totals.paid, settings.currency))}
           </div>
-          <div className="card-muted" style={{ fontSize: 'var(--step-xs)', marginTop: 4 }}>
+          <div className="card-muted" style={{ fontSize: 'var(--step-xs)' }}>
             За {capitalizedMonth.toLowerCase()}
           </div>
         </div>
-        <div className="card">
-          <div className="card-muted">Осталось оплатить</div>
-          <div
-            className="tabular-nums"
-            style={{ fontSize: '1.45rem', fontWeight: 800, marginTop: 6, color: 'var(--status-warning)' }}
-          >
+        <div className="card kpi-card">
+          <div className="kpi-top">
+            <span className="card-muted">Осталось оплатить</span>
+            <span
+              className="kpi-icon-badge"
+              style={{ background: 'var(--status-warning-soft)', color: 'var(--status-warning)' }}
+              aria-hidden="true"
+            >
+              <Clock size={16} />
+            </span>
+          </div>
+          <div className="kpi-value tabular-nums" style={{ color: 'var(--status-warning)' }}>
             {mask(formatMoney(totals.remaining, settings.currency))}
           </div>
-          <div className="card-muted" style={{ fontSize: 'var(--step-xs)', marginTop: 4 }}>
+          <div className="card-muted" style={{ fontSize: 'var(--step-xs)' }}>
             До конца месяца
           </div>
         </div>
@@ -331,37 +353,46 @@ export const CalendarPage: React.FC = () => {
               {visiblePayments.map((item) => {
                 const isPaid = item.paidMonths.includes(activeMonthKey);
                 const isOverdue = !isPaid && isDayOverdue(Math.min(item.dayOfMonth, daysInMonth));
-                const cat = CATEGORY_MAP[item.categoryId];
+                const catColor = CATEGORIES.find((c) => c.id === item.categoryId)?.color ?? '#0f5c52';
 
                 return (
                   <div
                     key={item.id}
+                    className="widget-list-row"
                     style={{
                       padding: 14,
-                      borderRadius: 'var(--radius-md)',
-                      border: '1px solid var(--border-subtle)',
-                      background: 'var(--bg-surface-elevated)',
-                      display: 'flex',
                       flexDirection: 'column',
+                      alignItems: 'stretch',
                       gap: 10,
                     }}
                   >
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                        <span style={{ fontSize: '1.25rem' }}>{cat?.emoji ?? '📅'}</span>
-                        <div>
-                          <div style={{ fontWeight: 700 }}>{item.title}</div>
-                          <div className="card-muted" style={{ fontSize: 'var(--step-xs)', display: 'flex', gap: 8, alignItems: 'center' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 11, minWidth: 0 }}>
+                        <span
+                          className="tx-icon"
+                          style={{
+                            width: 38,
+                            height: 38,
+                            background: `${catColor}16`,
+                            color: catColor,
+                          }}
+                          aria-hidden="true"
+                        >
+                          <CategoryIcon categoryId={item.categoryId} size={17} />
+                        </span>
+                        <div style={{ minWidth: 0 }}>
+                          <div style={{ fontWeight: 600 }}>{item.title}</div>
+                          <div className="card-muted" style={{ fontSize: 'var(--step-xs)', display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
                             <span>Каждое {item.dayOfMonth}-е число</span>
                             {item.autopay && (
-                              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}>
+                              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, color: 'var(--accent-gold)' }}>
                                 <RefreshCw size={11} /> Авто
                               </span>
                             )}
                           </div>
                         </div>
                       </div>
-                      <div className="tabular-nums" style={{ fontWeight: 800, whiteSpace: 'nowrap', flexShrink: 0 }}>
+                      <div className="tabular-nums" style={{ fontWeight: 700, whiteSpace: 'nowrap', flexShrink: 0 }}>
                         {mask(formatMoney(item.amount, settings.currency))}
                       </div>
                     </div>
@@ -488,7 +519,7 @@ export const CalendarPage: React.FC = () => {
             >
               {expenseCategories.map((c) => (
                 <option key={c.id} value={c.id}>
-                  {c.emoji} {c.label}
+                  {c.label}
                 </option>
               ))}
             </select>

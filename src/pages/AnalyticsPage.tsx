@@ -1,5 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import {
+  Area,
+  AreaChart,
   Bar,
   BarChart,
   CartesianGrid,
@@ -12,7 +14,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { BarChart3, PieChart as PieIcon, TrendingDown, TrendingUp } from 'lucide-react';
+import { BarChart3, Compass, PieChart as PieIcon, TrendingDown, TrendingUp } from 'lucide-react';
 import { CategoryIcon } from '../components/CategoryIcon';
 import { CATEGORY_MAP } from '../data/categories';
 import { getMonthKey } from '../data/seedData';
@@ -36,7 +38,7 @@ function isWithinMonths(isoDate: string, monthsBack: number): boolean {
 }
 
 export const AnalyticsPage: React.FC = () => {
-  const { transactions, settings, theme } = useFinance();
+  const { transactions, recurring, settings, theme } = useFinance();
   const [period, setPeriod] = useState<PeriodFilter>('all');
 
   const currentMonth = getMonthKey();
@@ -120,6 +122,65 @@ export const AnalyticsPage: React.FC = () => {
   }, [filtered, settings.currency, settings.categoryLimits]);
 
   const topCategory = categoryBreakdown[0];
+
+  const netWorthSeries = useMemo(() => {
+    const byMonth = new Map<string, number>();
+    for (const tx of transactions) {
+      const key = tx.date.slice(0, 7);
+      const delta = tx.type === 'income' ? tx.amount : -tx.amount;
+      byMonth.set(key, (byMonth.get(key) ?? 0) + delta);
+    }
+    const sorted = [...byMonth.entries()].sort((a, b) => a[0].localeCompare(b[0]));
+    let cumulative = 0;
+    return sorted.map(([monthKey, delta]) => {
+      cumulative += delta;
+      return {
+        monthKey,
+        label: formatMonthRu(monthKey),
+        capital: Math.round(convertFromRub(cumulative, settings.currency) * 100) / 100,
+      };
+    });
+  }, [transactions, settings.currency]);
+
+  const monthForecast = useMemo(() => {
+    const now = new Date();
+    const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+    const daysPassed = Math.max(1, now.getDate());
+    const daysLeft = Math.max(0, daysInMonth - daysPassed);
+
+    let totalBalance = 0;
+    let monthExpense = 0;
+    let variableMonthExpense = 0;
+
+    for (const tx of transactions) {
+      totalBalance += tx.type === 'income' ? tx.amount : -tx.amount;
+      if (tx.date.startsWith(currentMonth) && tx.type === 'expense' && tx.categoryId !== 'savings_transfer') {
+        monthExpense += tx.amount;
+        if (tx.categoryId !== 'housing') {
+          variableMonthExpense += tx.amount;
+        }
+      }
+    }
+
+    const unpaidBills = recurring.filter((r) => !r.paidMonths.includes(currentMonth));
+    const unpaidBillsRub = unpaidBills.reduce((acc, r) => acc + r.amount, 0);
+    const variableDailyRate = variableMonthExpense / daysPassed;
+    const expectedRemainingSpend = Math.round(variableDailyRate * daysLeft + unpaidBillsRub);
+    const projectedMonthExpense = monthExpense + expectedRemainingSpend;
+    const projectedEndBalance = totalBalance - expectedRemainingSpend;
+    const withinBudget = settings.monthlyLimit <= 0 || projectedMonthExpense <= settings.monthlyLimit;
+
+    return {
+      daysLeft,
+      unpaidCount: unpaidBills.length,
+      unpaidBillsRub,
+      expectedRemainingSpend,
+      projectedMonthExpense,
+      projectedEndBalance,
+      withinBudget,
+    };
+  }, [transactions, recurring, currentMonth, settings.monthlyLimit]);
+
   const incomeBarColor = theme === 'dark' ? '#34d399' : '#047857';
   const expenseBarColor = theme === 'dark' ? '#fb7185' : '#be123c';
   const barCursorFill = theme === 'dark' ? 'rgba(255, 255, 255, 0.06)' : 'rgba(17, 24, 21, 0.06)';
@@ -355,6 +416,122 @@ export const AnalyticsPage: React.FC = () => {
               </ResponsiveContainer>
             </div>
           )}
+        </section>
+      </div>
+
+      {/* Net Worth Area Chart & End-of-Month Forecast */}
+      <div className="grid-asymmetric">
+        <section className="card">
+          <div className="card-header">
+            <h2 className="card-title" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <TrendingUp size={18} color="var(--accent-primary)" />
+              Динамика чистого капитала
+            </h2>
+            <span className="badge badge-muted mono-code">{settings.currency}</span>
+          </div>
+
+          {netWorthSeries.length === 0 ? (
+            <div className="empty-state">
+              <p>Добавьте операции, чтобы построить кривую роста капитала.</p>
+            </div>
+          ) : (
+            <div style={{ width: '100%', height: 260 }}>
+              <ResponsiveContainer>
+                <AreaChart data={netWorthSeries} margin={{ top: 8, right: 12, left: 4, bottom: 0 }}>
+                  <defs>
+                    <linearGradient id="finflowCapitalGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor={incomeBarColor} stopOpacity={0.34} />
+                      <stop offset="95%" stopColor={incomeBarColor} stopOpacity={0.02} />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--border-subtle)" vertical={false} />
+                  <XAxis dataKey="label" stroke="var(--text-muted)" fontSize={12} tickLine={false} />
+                  <YAxis
+                    stroke="var(--text-muted)"
+                    fontSize={12}
+                    tickLine={false}
+                    axisLine={false}
+                    width={66}
+                    tickFormatter={(v) => formatAxisNumber(Number(v))}
+                  />
+                  <Tooltip
+                    formatter={(value) => mask(formatConvertedMoney(Number(value), settings.currency))}
+                    contentStyle={tooltipStyles.contentStyle}
+                    labelStyle={tooltipStyles.labelStyle}
+                    itemStyle={tooltipStyles.itemStyle}
+                  />
+                  <Area
+                    type="monotone"
+                    dataKey="capital"
+                    name="Чистый капитал"
+                    stroke={incomeBarColor}
+                    strokeWidth={2.5}
+                    fill="url(#finflowCapitalGrad)"
+                  />
+                </AreaChart>
+              </ResponsiveContainer>
+            </div>
+          )}
+        </section>
+
+        <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+          <div className="card-header" style={{ marginBottom: 0 }}>
+            <h2 className="card-title" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <Compass size={18} color="var(--accent-primary)" />
+              Прогноз на конец месяца
+            </h2>
+            <span className={`badge ${monthForecast.withinBudget ? 'badge-income' : 'badge-warning'}`}>
+              {monthForecast.withinBudget ? 'В рамках лимита' : 'Риск превышения'}
+            </span>
+          </div>
+
+          <div>
+            <div className="card-muted" style={{ fontSize: 'var(--step-xs)' }}>
+              Ожидаемый остаток баланса через {monthForecast.daysLeft} дн.
+            </div>
+            <div
+              className="tabular-nums"
+              style={{
+                fontSize: '1.7rem',
+                fontWeight: 800,
+                marginTop: 4,
+                color: monthForecast.projectedEndBalance >= 0 ? 'var(--text-primary)' : 'var(--status-expense)',
+              }}
+            >
+              {mask(formatMoney(monthForecast.projectedEndBalance, settings.currency))}
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <div className="widget-list-row">
+              <span className="card-muted" style={{ fontSize: 'var(--step-xs)' }}>
+                Ожидаемые траты до конца мес.
+              </span>
+              <span className="tabular-nums" style={{ fontWeight: 700, fontSize: 'var(--step-sm)' }}>
+                {mask(formatMoney(monthForecast.expectedRemainingSpend, settings.currency))}
+              </span>
+            </div>
+            <div className="widget-list-row">
+              <span className="card-muted" style={{ fontSize: 'var(--step-xs)' }}>
+                Из них неоплаченные счета ({monthForecast.unpaidCount})
+              </span>
+              <span className="tabular-nums" style={{ fontWeight: 700, fontSize: 'var(--step-sm)' }}>
+                {mask(formatMoney(monthForecast.unpaidBillsRub, settings.currency))}
+              </span>
+            </div>
+            <div className="widget-list-row">
+              <span className="card-muted" style={{ fontSize: 'var(--step-xs)' }}>
+                Прогноз расходов за весь месяц
+              </span>
+              <span className="tabular-nums" style={{ fontWeight: 700, fontSize: 'var(--step-sm)' }}>
+                {mask(formatMoney(monthForecast.projectedMonthExpense, settings.currency))}
+              </span>
+            </div>
+          </div>
+
+          <p className="card-muted" style={{ margin: 'auto 0 0', fontSize: 'var(--step-xs)' }}>
+            Расчёт: темп повседневных трат × оставшиеся дни + неоплаченные счета из Календаря.
+          </p>
         </section>
       </div>
 

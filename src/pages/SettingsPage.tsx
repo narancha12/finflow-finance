@@ -1,21 +1,24 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Download,
   FileJson,
   FileSpreadsheet,
+  Globe,
   Moon,
   Printer,
+  RefreshCw,
   RotateCcw,
   Save,
   Sun,
   Trash2,
+  Upload,
 } from 'lucide-react';
 import { CategoryIcon } from '../components/CategoryIcon';
 import { ConfirmDialog } from '../components/Modal';
 import { CATEGORIES, CURRENCIES } from '../data/categories';
 import { useFinance } from '../context/FinanceContext';
 import type { CurrencyCode } from '../types/finance';
-import { exportFullJson, exportTransactionsCsv } from '../utils/export';
+import { exportFullJson, exportTransactionsCsv, parseBackupJson } from '../utils/export';
 import { convertFromRub, convertToRub } from '../utils/format';
 
 export const SettingsPage: React.FC = () => {
@@ -31,8 +34,13 @@ export const SettingsPage: React.FC = () => {
     updateCategoryLimit,
     resetDemoData,
     clearAllData,
+    importBackup,
     pushToast,
+    ratesInfo,
+    refreshRates,
   } = useFinance();
+
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const currencyMeta = CURRENCIES[settings.currency];
 
@@ -56,7 +64,7 @@ export const SettingsPage: React.FC = () => {
 
   const [confirmAction, setConfirmAction] = useState<'reset' | 'clear' | null>(null);
 
-  // Always keep form fields synced with persisted currency & limits (including after Reset Demo Data)
+  // Always keep form fields synced with persisted currency, limits & live rates
   useEffect(() => {
     setMonthlyInput(String(Math.round(convertFromRub(settings.monthlyLimit, settings.currency))));
     setCatInputs(
@@ -67,7 +75,7 @@ export const SettingsPage: React.FC = () => {
         ])
       )
     );
-  }, [settings.currency, settings.monthlyLimit, settings.categoryLimits, expenseCategories]);
+  }, [settings.currency, settings.monthlyLimit, settings.categoryLimits, expenseCategories, ratesInfo.rates]);
 
   const handleCurrencyChange = (next: CurrencyCode) => {
     setCurrency(next);
@@ -92,6 +100,23 @@ export const SettingsPage: React.FC = () => {
   const handleExportJson = () => {
     exportFullJson({ transactions, goals, recurring, settings });
     pushToast('JSON-бэкап сформирован и скачан');
+  };
+
+  const handleImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const result = parseBackupJson(text);
+      if (!result.ok) {
+        pushToast(result.error, 'warning');
+        return;
+      }
+      importBackup(result.data);
+    } catch {
+      pushToast('Не удалось прочитать выбранный файл', 'warning');
+    }
   };
 
   const handleConfirmedDataAction = () => {
@@ -160,6 +185,27 @@ export const SettingsPage: React.FC = () => {
                 );
               })}
             </div>
+
+            <div className="rates-bar">
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', minWidth: 0 }}>
+                <span className={`badge ${ratesInfo.source === 'live' ? 'badge-income' : 'badge-muted'}`}>
+                  <Globe size={12} />
+                  {ratesInfo.source === 'live' ? 'Живые курсы' : 'Локальные курсы'}
+                </span>
+                <span className="card-muted tabular-nums" style={{ fontSize: 'var(--step-xs)' }}>
+                  1 ₽ ≈ {ratesInfo.rates.KZT.toFixed(2)} ₸ • 1 $ ≈ {(1 / ratesInfo.rates.USD).toFixed(1)} ₽
+                </span>
+              </div>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                disabled={ratesInfo.loading}
+                onClick={() => void refreshRates(true)}
+              >
+                <RefreshCw size={13} className={ratesInfo.loading ? 'spin-icon' : ''} />
+                {ratesInfo.loading ? 'Обновление...' : 'Обновить'}
+              </button>
+            </div>
           </div>
 
           <div style={{ paddingTop: 16, borderTop: '1px solid var(--border-subtle)' }}>
@@ -202,43 +248,60 @@ export const SettingsPage: React.FC = () => {
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               <button
                 type="button"
-                className="btn btn-primary"
-                style={{ justifyContent: 'space-between' }}
+                className="btn btn-primary export-btn"
                 onClick={handleExportCsv}
               >
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-                  <FileSpreadsheet size={17} />
-                  Скачать отчёт CSV (для Excel)
+                <span className="export-btn-main">
+                  <FileSpreadsheet size={17} style={{ flexShrink: 0 }} />
+                  <span>Скачать отчёт CSV (для Excel)</span>
                 </span>
-                <span className="tabular-nums" style={{ opacity: 0.85, fontSize: 'var(--step-xs)' }}>
+                <span className="export-btn-meta tabular-nums">
                   {transactions.length} зап.
                 </span>
               </button>
 
               <button
                 type="button"
-                className="btn btn-secondary"
-                style={{ justifyContent: 'space-between' }}
+                className="btn btn-secondary export-btn"
                 onClick={handleExportJson}
               >
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-                  <FileJson size={17} />
-                  Скачать полный бэкап JSON
+                <span className="export-btn-main">
+                  <FileJson size={17} style={{ flexShrink: 0 }} />
+                  <span>Скачать полный бэкап JSON</span>
                 </span>
-                <span style={{ opacity: 0.7, fontSize: 'var(--step-xs)' }}>Все данные</span>
+                <span className="export-btn-meta">Все данные</span>
+              </button>
+
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept=".json,application/json"
+                style={{ display: 'none' }}
+                onChange={(e) => void handleImportFile(e)}
+                aria-label="Выбрать JSON-файл резервной копии"
+              />
+              <button
+                type="button"
+                className="btn btn-secondary export-btn"
+                onClick={() => fileInputRef.current?.click()}
+              >
+                <span className="export-btn-main">
+                  <Upload size={17} style={{ flexShrink: 0 }} />
+                  <span>Импортировать бэкап JSON</span>
+                </span>
+                <span className="export-btn-meta">Восстановить</span>
               </button>
 
               <button
                 type="button"
-                className="btn btn-secondary"
-                style={{ justifyContent: 'space-between' }}
+                className="btn btn-secondary export-btn"
                 onClick={() => window.print()}
               >
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-                  <Printer size={17} />
-                  Распечатать / Сохранить в PDF
+                <span className="export-btn-main">
+                  <Printer size={17} style={{ flexShrink: 0 }} />
+                  <span>Распечатать / Сохранить в PDF</span>
                 </span>
-                <span style={{ opacity: 0.7, fontSize: 'var(--step-xs)' }}>Печать</span>
+                <span className="export-btn-meta">Печать</span>
               </button>
             </div>
           </div>

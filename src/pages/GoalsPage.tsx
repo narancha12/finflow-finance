@@ -76,11 +76,25 @@ export const GoalsPage: React.FC = () => {
     setShowCreate(false);
   };
 
+  const [celebratingGoalId, setCelebratingGoalId] = useState<string | null>(null);
+
   const handleContribute = (e: React.FormEvent) => {
     e.preventDefault();
     const val = Number(depositInput);
     if (!activeGoalId || !val || val <= 0) return;
-    contributeGoal(activeGoalId, Math.round(convertToRub(val, settings.currency)), logExpense);
+    const amountRub = Math.round(convertToRub(val, settings.currency));
+    const goalBefore = goals.find((g) => g.id === activeGoalId);
+    const willReach100 =
+      goalBefore &&
+      goalBefore.currentAmount < goalBefore.targetAmount &&
+      goalBefore.currentAmount + amountRub >= goalBefore.targetAmount;
+
+    contributeGoal(activeGoalId, amountRub, logExpense);
+
+    if (willReach100) {
+      setCelebratingGoalId(activeGoalId);
+      window.setTimeout(() => setCelebratingGoalId(null), 2600);
+    }
     setActiveGoalId(null);
     setDepositInput('');
   };
@@ -156,8 +170,21 @@ export const GoalsPage: React.FC = () => {
             const monthlyNeeded = remaining / months;
             const completed = remaining === 0;
 
+            const isCelebrating = celebratingGoalId === goal.id;
+
             return (
-              <article key={goal.id} className="card card-interactive" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+              <article
+                key={goal.id}
+                className={`card card-interactive ${completed ? 'goal-completed' : ''} ${isCelebrating ? 'goal-celebrate' : ''}`}
+                style={{ display: 'flex', flexDirection: 'column', gap: 14, position: 'relative', overflow: 'hidden' }}
+              >
+                {isCelebrating && (
+                  <div className="confetti-burst" aria-hidden="true">
+                    {Array.from({ length: 12 }).map((_, i) => (
+                      <span key={i} className={`confetti-piece cp-${i + 1}`} />
+                    ))}
+                  </div>
+                )}
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                     <div

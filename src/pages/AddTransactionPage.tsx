@@ -293,7 +293,7 @@ export const AddTransactionPage: React.FC = () => {
         {/* Recent entries sidebar */}
         <section className="card">
           <div className="card-header">
-            <h2 className="card-title">Недавние записи</h2>
+            <h2 className="card-title">Недавние операции</h2>
             <span className="badge badge-muted">{recentAdded.length}</span>
           </div>
 

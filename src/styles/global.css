@@ -1319,3 +1319,176 @@ a {
     break-inside: avoid;
   }
 }
+
+/* ==========================================================================
+   Financial Health, Live FX Rates, Export Buttons & Goal Celebration
+   ========================================================================== */
+
+.health-header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 14px;
+}
+
+.health-ring-wrap {
+  position: relative;
+  width: 70px;
+  height: 70px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+}
+
+.health-ring-value {
+  position: absolute;
+  font-size: 1.15rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.insights-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.insight-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 9px 11px;
+  border-radius: var(--radius-sm);
+  font-size: var(--step-xs);
+  line-height: 1.4;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface-elevated);
+  color: var(--text-secondary);
+}
+
+.insight-positive svg {
+  color: var(--status-income);
+}
+
+.insight-warning svg {
+  color: var(--status-warning);
+}
+
+.insight-info svg {
+  color: var(--accent-primary);
+}
+
+.rates-bar {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface-elevated);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.export-btn {
+  width: 100%;
+  justify-content: space-between;
+  gap: 12px;
+  height: auto;
+  padding: 11px 16px;
+  text-align: left;
+  white-space: normal;
+}
+
+.export-btn-main {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.export-btn-meta {
+  flex-shrink: 0;
+  white-space: nowrap;
+  opacity: 0.8;
+  font-size: var(--step-xs);
+}
+
+@keyframes spin360 {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.spin-icon {
+  animation: spin360 900ms linear infinite;
+}
+
+.goal-completed {
+  border-color: var(--status-income);
+}
+
+.goal-celebrate {
+  box-shadow: 0 0 0 2px var(--status-income), var(--shadow-md);
+}
+
+.confetti-burst {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 4;
+}
+
+.confetti-piece {
+  position: absolute;
+  top: 40%;
+  left: 50%;
+  width: 7px;
+  height: 7px;
+  border-radius: 2px;
+  opacity: 0;
+  animation: confettiPop 1.4s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.cp-1 { background: #10b981; --dx: -95px; --dy: -70px; }
+.cp-2 { background: #3b82f6; --dx: 85px; --dy: -80px; }
+.cp-3 { background: #f59e0b; --dx: -60px; --dy: -95px; }
+.cp-4 { background: #ec4899; --dx: 55px; --dy: -90px; }
+.cp-5 { background: #8b5cf6; --dx: -115px; --dy: -25px; }
+.cp-6 { background: #14b8a6; --dx: 115px; --dy: -30px; }
+.cp-7 { background: #f97316; --dx: -35px; --dy: -110px; }
+.cp-8 { background: #22c55e; --dx: 30px; --dy: -105px; }
+.cp-9 { background: #06b6d4; --dx: -80px; --dy: 20px; }
+.cp-10 { background: #eab308; --dx: 80px; --dy: 15px; }
+.cp-11 { background: #e11d48; --dx: -20px; --dy: -75px; }
+.cp-12 { background: #0f766e; --dx: 25px; --dy: -70px; }
+
+@keyframes confettiPop {
+  0% {
+    opacity: 1;
+    transform: translate(0, 0) scale(0.6) rotate(0deg);
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--dx), var(--dy)) scale(1.1) rotate(320deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .confetti-burst,
+  .spin-icon {
+    display: none !important;
+    animation: none !important;
+  }
+}

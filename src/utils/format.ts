@@ -1,13 +1,14 @@
 import { CURRENCIES } from '../data/categories';
 import type { CurrencyCode } from '../types/finance';
+import { getRateFromRub } from './rates';
 
 export function convertFromRub(amountRub: number, currency: CurrencyCode): number {
-  const rate = CURRENCIES[currency].rateFromRub;
+  const rate = getRateFromRub(currency);
   return amountRub * rate;
 }
 
 export function convertToRub(amountInCurrency: number, currency: CurrencyCode): number {
-  const rate = CURRENCIES[currency].rateFromRub;
+  const rate = getRateFromRub(currency);
   return rate > 0 ? amountInCurrency / rate : amountInCurrency;
 }
 

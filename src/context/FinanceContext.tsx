@@ -15,6 +15,13 @@ import type {
   Transaction,
 } from '../types/finance';
 import { todayIso } from '../utils/format';
+import {
+  fetchLiveRates,
+  isRatesCacheStale,
+  loadCachedRatesState,
+  setActiveRates,
+  type RatesState,
+} from '../utils/rates';
 
 const STORAGE_KEY = 'finflow_state_v1';
 const THEME_KEY = 'finflow_theme';
@@ -37,6 +44,7 @@ interface FinanceContextValue extends PersistedState {
   toggleTheme: () => void;
   setTheme: (theme: 'light' | 'dark') => void;
   addTransaction: (tx: Omit<Transaction, 'id'>) => void;
+  updateTransaction: (id: string, updates: Omit<Transaction, 'id'>) => void;
   deleteTransaction: (id: string) => void;
   addGoal: (goal: Omit<SavingsGoal, 'id'>) => void;
   contributeGoal: (goalId: string, amountRub: number, logAsTransaction?: boolean) => void;
@@ -50,9 +58,12 @@ interface FinanceContextValue extends PersistedState {
   toggleHideBalance: () => void;
   resetDemoData: () => void;
   clearAllData: () => void;
+  importBackup: (payload: PersistedState) => void;
   toasts: ToastItem[];
   pushToast: (message: string, kind?: ToastItem['kind'], options?: ToastOptions) => void;
   dismissToast: (id: string) => void;
+  ratesInfo: RatesState & { loading: boolean };
+  refreshRates: (manual?: boolean) => Promise<void>;
 }
 
 const FinanceContext = createContext<FinanceContextValue | null>(null);
@@ -120,6 +131,12 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [state, setState] = useState<PersistedState>(loadInitialState);
   const [theme, setThemeState] = useState<'light' | 'dark'>(getInitialTheme);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
+  const [ratesState, setRatesState] = useState<RatesState>(() => {
+    const cached = loadCachedRatesState();
+    setActiveRates(cached.rates);
+    return cached;
+  });
+  const [ratesLoading, setRatesLoading] = useState(false);
 
   const stateRef = useRef(state);
   stateRef.current = state;
@@ -183,6 +200,19 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
         transactions: [{ ...tx, id }, ...prev.transactions],
       }));
       pushToast(tx.type === 'income' ? 'Доход успешно добавлен' : 'Расход записан в историю');
+    },
+    [pushToast]
+  );
+
+  const updateTransaction = useCallback(
+    (id: string, updates: Omit<Transaction, 'id'>) => {
+      setState((prev) => ({
+        ...prev,
+        transactions: prev.transactions.map((t) =>
+          t.id === id ? { ...updates, id: t.id, recurringKey: t.recurringKey } : t
+        ),
+      }));
+      pushToast('Операция обновлена');
     },
     [pushToast]
   );
@@ -453,6 +483,57 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     pushToast('Все операции, цели и платежи очищены', 'warning');
   }, [pushToast]);
 
+  const importBackup = useCallback(
+    (payload: PersistedState) => {
+      const previous = stateRef.current;
+      setState(payload);
+      pushToast(
+        `Бэкап загружен: ${payload.transactions.length} опер., ${payload.goals.length} цел., ${payload.recurring.length} плат.`,
+        'success',
+        {
+          actionLabel: 'Отменить',
+          onAction: () => {
+            setState(previous);
+          },
+        }
+      );
+    },
+    [pushToast]
+  );
+
+  const refreshRates = useCallback(
+    async (manual = false) => {
+      setRatesLoading(true);
+      try {
+        const fresh = await fetchLiveRates();
+        setRatesState(fresh);
+        if (manual) {
+          pushToast('Курсы валют обновлены по актуальным данным');
+        }
+      } catch {
+        if (manual) {
+          pushToast('Не удалось загрузить курсы — используются локальные', 'warning');
+        }
+      } finally {
+        setRatesLoading(false);
+      }
+    },
+    [pushToast]
+  );
+
+  useEffect(() => {
+    if (isRatesCacheStale(ratesState)) {
+      void refreshRates(false);
+    }
+    // Run once on mount to refresh stale/missing live rates
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const ratesInfo = useMemo(
+    () => ({ ...ratesState, loading: ratesLoading }),
+    [ratesState, ratesLoading]
+  );
+
   const value = useMemo<FinanceContextValue>(
     () => ({
       ...state,
@@ -460,6 +541,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
       toggleTheme,
       setTheme,
       addTransaction,
+      updateTransaction,
       deleteTransaction,
       addGoal,
       contributeGoal,
@@ -473,9 +555,12 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
       toggleHideBalance,
       resetDemoData,
       clearAllData,
+      importBackup,
       toasts,
       pushToast,
       dismissToast,
+      ratesInfo,
+      refreshRates,
     }),
     [
       state,
@@ -483,6 +568,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
       toggleTheme,
       setTheme,
       addTransaction,
+      updateTransaction,
       deleteTransaction,
       addGoal,
       contributeGoal,
@@ -496,9 +582,12 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
       toggleHideBalance,
       resetDemoData,
       clearAllData,
+      importBackup,
       toasts,
       pushToast,
       dismissToast,
+      ratesInfo,
+      refreshRates,
     ]
   );
 

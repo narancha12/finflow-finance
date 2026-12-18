@@ -9,29 +9,107 @@ import {
   ChevronUp,
   Eye,
   EyeOff,
+  Pencil,
   PiggyBank,
   Plus,
   RotateCcw,
   Search,
+  ShieldCheck,
+  Sparkles,
   StickyNote,
   Trash2,
   TrendingUp,
+  X,
 } from 'lucide-react';
 import { CategoryIcon, GoalIcon } from '../components/CategoryIcon';
-import { CATEGORY_MAP, PAYMENT_METHOD_LABELS } from '../data/categories';
+import { Modal } from '../components/Modal';
+import { CATEGORIES, CATEGORY_MAP, CURRENCIES, PAYMENT_METHOD_LABELS } from '../data/categories';
 import { getMonthKey } from '../data/seedData';
 import { useFinance } from '../context/FinanceContext';
-import { formatDateRu, formatMoney } from '../utils/format';
+import type { PaymentMethod, Transaction, TransactionType } from '../types/finance';
+import { convertFromRub, convertToRub, formatDateRu, formatMoney } from '../utils/format';
+import { computeFinancialHealth } from '../utils/insights';
 
 const INITIAL_VISIBLE_COUNT = 12;
 
 export const DashboardPage: React.FC = () => {
-  const { transactions, goals, recurring, settings, toggleHideBalance, deleteTransaction } =
-    useFinance();
+  const {
+    transactions,
+    goals,
+    recurring,
+    settings,
+    toggleHideBalance,
+    updateTransaction,
+    deleteTransaction,
+  } = useFinance();
 
   const [filterType, setFilterType] = useState<'all' | 'income' | 'expense'>('all');
   const [search, setSearch] = useState('');
   const [showAllTransactions, setShowAllTransactions] = useState(false);
+
+  // Edit transaction modal state
+  const [editingTx, setEditingTx] = useState<Transaction | null>(null);
+  const [editType, setEditType] = useState<TransactionType>('expense');
+  const [editAmount, setEditAmount] = useState('');
+  const [editCategoryId, setEditCategoryId] = useState('groceries');
+  const [editTitle, setEditTitle] = useState('');
+  const [editDate, setEditDate] = useState('');
+  const [editMethod, setEditMethod] = useState<PaymentMethod>('card');
+  const [editNote, setEditNote] = useState('');
+  const [editError, setEditError] = useState('');
+
+  const openEditModal = (tx: Transaction) => {
+    const converted = convertFromRub(tx.amount, settings.currency);
+    const formatted =
+      settings.currency === 'RUB' || settings.currency === 'KZT'
+        ? String(Math.round(converted))
+        : String(Math.round(converted * 100) / 100);
+    setEditingTx(tx);
+    setEditType(tx.type);
+    setEditAmount(formatted);
+    setEditCategoryId(tx.categoryId);
+    setEditTitle(tx.title);
+    setEditDate(tx.date);
+    setEditMethod(tx.paymentMethod);
+    setEditNote(tx.note ?? '');
+    setEditError('');
+  };
+
+  const handleEditTypeChange = (next: TransactionType) => {
+    setEditType(next);
+    const matching = CATEGORIES.filter((c) => c.type === next);
+    if (!matching.some((c) => c.id === editCategoryId) && matching[0]) {
+      setEditCategoryId(matching[0].id);
+    }
+  };
+
+  const handleSaveEdit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingTx) return;
+    const numeric = Number(editAmount.replace(',', '.'));
+    if (!Number.isFinite(numeric) || numeric <= 0) {
+      setEditError('Введите корректную сумму больше нуля');
+      return;
+    }
+    const cleanTitle = editTitle.trim() || CATEGORY_MAP[editCategoryId]?.label || 'Операция';
+    updateTransaction(editingTx.id, {
+      type: editType,
+      amount: Math.round(convertToRub(numeric, settings.currency) * 100) / 100,
+      categoryId: editCategoryId,
+      title: cleanTitle,
+      date: editDate || editingTx.date,
+      paymentMethod: editMethod,
+      note: editNote.trim() || undefined,
+    });
+    setEditingTx(null);
+  };
+
+  const editCategories = useMemo(
+    () => CATEGORIES.filter((c) => c.type === editType),
+    [editType]
+  );
+
+  const currencyMeta = CURRENCIES[settings.currency];
 
   const currentMonth = getMonthKey();
 
@@ -105,6 +183,23 @@ export const DashboardPage: React.FC = () => {
   const hiddenCount = Math.max(0, allFilteredTransactions.length - visibleTransactions.length);
 
   const topGoal = goals[0];
+
+  const health = useMemo(
+    () => computeFinancialHealth(transactions, goals, recurring, settings),
+    [transactions, goals, recurring, settings]
+  );
+
+  const ringRadius = 28;
+  const ringCircumference = 2 * Math.PI * ringRadius;
+  const ringOffset = ringCircumference * (1 - health.score / 100);
+  const ringColor =
+    health.tone === 'income'
+      ? 'var(--status-income)'
+      : health.tone === 'info'
+        ? 'var(--status-info)'
+        : health.tone === 'warning'
+          ? 'var(--status-warning)'
+          : 'var(--status-expense)';
 
   const mask = (text: string) => (settings.hideBalance ? '••••••' : text);
 
@@ -315,15 +410,26 @@ export const DashboardPage: React.FC = () => {
                           </div>
                         )}
                       </div>
-                      <button
-                        type="button"
-                        className="btn btn-ghost btn-icon tx-delete-btn"
-                        onClick={() => deleteTransaction(tx.id)}
-                        aria-label={`Удалить операцию ${tx.title}`}
-                        title="Удалить"
-                      >
-                        <Trash2 size={16} />
-                      </button>
+                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: 2, flexShrink: 0 }}>
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-icon"
+                          onClick={() => openEditModal(tx)}
+                          aria-label={`Редактировать операцию ${tx.title}`}
+                          title="Редактировать"
+                        >
+                          <Pencil size={15} />
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-icon tx-delete-btn"
+                          onClick={() => deleteTransaction(tx.id)}
+                          aria-label={`Удалить операцию ${tx.title}`}
+                          title="Удалить"
+                        >
+                          <Trash2 size={16} />
+                        </button>
+                      </div>
                     </div>
                   );
                 })}
@@ -354,8 +460,67 @@ export const DashboardPage: React.FC = () => {
           )}
         </section>
 
-        {/* Side Column: Budget, Upcoming Bills, Featured Goal */}
+        {/* Side Column: Financial Health, Budget, Upcoming Bills, Featured Goal */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-5)' }}>
+          {/* Financial Health Score + Smart Insights */}
+          <section className="card" aria-label="Индекс финансового здоровья">
+            <div className="card-header" style={{ marginBottom: 12 }}>
+              <h2 className="card-title" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <ShieldCheck size={18} color="var(--accent-primary)" />
+                Финансовое здоровье
+              </h2>
+              <span className={`badge badge-${health.tone}`}>{health.label}</span>
+            </div>
+
+            <div className="health-header">
+              <div className="health-ring-wrap" aria-hidden="true">
+                <svg width="70" height="70" viewBox="0 0 70 70">
+                  <circle
+                    cx="35"
+                    cy="35"
+                    r={ringRadius}
+                    fill="none"
+                    stroke="var(--bg-muted)"
+                    strokeWidth="6"
+                  />
+                  <circle
+                    cx="35"
+                    cy="35"
+                    r={ringRadius}
+                    fill="none"
+                    stroke={ringColor}
+                    strokeWidth="6"
+                    strokeLinecap="round"
+                    strokeDasharray={ringCircumference}
+                    strokeDashoffset={ringOffset}
+                    transform="rotate(-90 35 35)"
+                    style={{ transition: 'stroke-dashoffset 450ms cubic-bezier(0.22, 1, 0.36, 1)' }}
+                  />
+                </svg>
+                <span className="health-ring-value tabular-nums">{health.score}</span>
+              </div>
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontWeight: 700, fontSize: 'var(--step-sm)' }}>
+                  Индекс устойчивости: <span className="tabular-nums">{health.score} / 100</span>
+                </div>
+                <p className="card-muted" style={{ margin: '3px 0 0', fontSize: 'var(--step-xs)' }}>
+                  Учитывает сбережения, бюджет, цели и платёжную дисциплину.
+                </p>
+              </div>
+            </div>
+
+            {health.insights.length > 0 && (
+              <ul className="insights-list">
+                {health.insights.map((ins) => (
+                  <li key={ins.id} className={`insight-item insight-${ins.tone}`}>
+                    <Sparkles size={14} style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
+                    <span>{ins.text}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
           {/* Monthly Budget Limit */}
           <section className="card">
             <div className="card-header">
@@ -505,6 +670,155 @@ export const DashboardPage: React.FC = () => {
           </section>
         </div>
       </div>
+
+      {/* Edit Transaction Modal */}
+      <Modal
+        open={Boolean(editingTx)}
+        onClose={() => setEditingTx(null)}
+        labelledBy="edit-tx-title"
+      >
+        <form onSubmit={handleSaveEdit} style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <h2 id="edit-tx-title" className="card-title">
+              Редактировать операцию
+            </h2>
+            <button
+              type="button"
+              className="btn btn-ghost btn-icon"
+              onClick={() => setEditingTx(null)}
+              aria-label="Закрыть"
+            >
+              <X size={18} />
+            </button>
+          </div>
+
+          <div className="segmented" style={{ width: '100%' }}>
+            <button
+              type="button"
+              className={`segmented-btn ${editType === 'expense' ? 'active expense' : ''}`}
+              onClick={() => handleEditTypeChange('expense')}
+            >
+              Расход
+            </button>
+            <button
+              type="button"
+              className={`segmented-btn ${editType === 'income' ? 'active income' : ''}`}
+              onClick={() => handleEditTypeChange('income')}
+            >
+              Доход
+            </button>
+          </div>
+
+          <div className="grid-2">
+            <div className="field">
+              <label htmlFor="edit-tx-amount" className="field-label">
+                Сумма ({currencyMeta.symbol})
+              </label>
+              <input
+                id="edit-tx-amount"
+                type="number"
+                step="any"
+                min="0"
+                className={`input tabular-nums ${editError ? 'input-error' : ''}`}
+                value={editAmount}
+                onChange={(e) => {
+                  setEditAmount(e.target.value);
+                  if (editError) setEditError('');
+                }}
+              />
+            </div>
+
+            <div className="field">
+              <label htmlFor="edit-tx-date" className="field-label">
+                Дата
+              </label>
+              <input
+                id="edit-tx-date"
+                type="date"
+                className="input"
+                value={editDate}
+                onChange={(e) => setEditDate(e.target.value)}
+              />
+            </div>
+          </div>
+
+          <div className="field">
+            <label htmlFor="edit-tx-name" className="field-label">
+              Название
+            </label>
+            <input
+              id="edit-tx-name"
+              type="text"
+              className="input"
+              value={editTitle}
+              onChange={(e) => setEditTitle(e.target.value)}
+            />
+          </div>
+
+          <div className="grid-2">
+            <div className="field">
+              <label htmlFor="edit-tx-cat" className="field-label">
+                Категория
+              </label>
+              <select
+                id="edit-tx-cat"
+                className="select"
+                value={editCategoryId}
+                onChange={(e) => setEditCategoryId(e.target.value)}
+              >
+                {editCategories.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="field">
+              <label htmlFor="edit-tx-method" className="field-label">
+                Способ оплаты
+              </label>
+              <select
+                id="edit-tx-method"
+                className="select"
+                value={editMethod}
+                onChange={(e) => setEditMethod(e.target.value as PaymentMethod)}
+              >
+                {(Object.keys(PAYMENT_METHOD_LABELS) as PaymentMethod[]).map((m) => (
+                  <option key={m} value={m}>
+                    {PAYMENT_METHOD_LABELS[m]}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div className="field">
+            <label htmlFor="edit-tx-note" className="field-label">
+              Заметка
+            </label>
+            <input
+              id="edit-tx-note"
+              type="text"
+              className="input"
+              placeholder="Комментарий к операции"
+              value={editNote}
+              onChange={(e) => setEditNote(e.target.value)}
+            />
+          </div>
+
+          {editError && <span className="field-error">{editError}</span>}
+
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
+            <button type="button" className="btn btn-secondary" onClick={() => setEditingTx(null)}>
+              Отмена
+            </button>
+            <button type="submit" className="btn btn-primary">
+              Сохранить
+            </button>
+          </div>
+        </form>
+      </Modal>
     </>
   );
 };

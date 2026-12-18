@@ -136,7 +136,7 @@ export const CalendarPage: React.FC = () => {
         <div>
           <h1 className="page-title">Календарь платежей и подписок</h1>
           <p className="page-subtitle">
-            Контролируйте обязательные счета и регулярные списания — {capitalizedMonth}
+            Контролируйте обязательные счета и регулярные списания ({capitalizedMonth})
           </p>
         </div>
         <button type="button" className="btn btn-primary" onClick={() => setShowCreate(true)}>
@@ -273,8 +273,8 @@ export const CalendarPage: React.FC = () => {
               });
               const dayAriaLabel =
                 items.length > 0
-                  ? `${cell.day} ${monthGenitive} — ${items.length} плат.: ${statusParts.join(', ')}`
-                  : `${cell.day} ${monthGenitive} — платежей нет`;
+                  ? `${cell.day} ${monthGenitive}: ${items.length} плат. (${statusParts.join(', ')})`
+                  : `${cell.day} ${monthGenitive}: платежей нет`;
 
               return (
                 <button
@@ -345,7 +345,7 @@ export const CalendarPage: React.FC = () => {
                 <CalendarClock size={22} />
               </div>
               <p style={{ margin: 0 }}>
-                {selectedDay ? 'На выбранную дату платежей нет.' : 'Список обязательных платежей пуст.'}
+                {selectedDay ? 'На выбранную дату платежей нет' : 'Список обязательных платежей пуст'}
               </p>
             </div>
           ) : (

@@ -17,7 +17,7 @@ import { CategoryIcon } from '../components/CategoryIcon';
 import { ConfirmDialog } from '../components/Modal';
 import { CATEGORIES, CURRENCIES } from '../data/categories';
 import { useFinance } from '../context/FinanceContext';
-import type { CurrencyCode } from '../types/finance';
+import type { ColorPalette, CurrencyCode } from '../types/finance';
 import { exportFullJson, exportTransactionsCsv, parseBackupJson } from '../utils/export';
 import { convertFromRub, convertToRub } from '../utils/format';
 
@@ -29,6 +29,8 @@ export const SettingsPage: React.FC = () => {
     settings,
     theme,
     setTheme,
+    palette,
+    setPalette,
     setCurrency,
     updateMonthlyLimit,
     updateCategoryLimit,
@@ -147,7 +149,7 @@ export const SettingsPage: React.FC = () => {
               Валюта отображения
             </h2>
             <p className="card-muted" style={{ margin: '0 0 12px' }}>
-              Все суммы на дашборде, в графиках и целях автоматически пересчитываются.
+              Все суммы на дашборде, в графиках и целях автоматически пересчитываются
             </p>
             <div className="grid-2" style={{ gap: 10 }}>
               {(Object.keys(CURRENCIES) as CurrencyCode[]).map((code) => {
@@ -232,6 +234,50 @@ export const SettingsPage: React.FC = () => {
                 </span>
               </button>
             </div>
+
+            <div style={{ marginTop: 14 }}>
+              <div className="field-label" style={{ marginBottom: 8 }}>
+                Цветовая палитра
+              </div>
+              <div className="grid-2" style={{ gap: 8 }}>
+                {(
+                  [
+                    { id: 'emerald', label: 'Изумруд', swatch: '#14b8a6', sub: 'Swiss Fintech' },
+                    { id: 'cobalt', label: 'Сапфир', swatch: '#38bdf8', sub: 'Nordic Blue' },
+                    { id: 'amber', label: 'Золото', swatch: '#f59e0b', sub: 'Private Wealth' },
+                    { id: 'violet', label: 'Аметист', swatch: '#a78bfa', sub: 'Modern Violet' },
+                  ] as Array<{ id: ColorPalette; label: string; swatch: string; sub: string }>
+                ).map((p) => {
+                  const active = palette === p.id;
+                  return (
+                    <button
+                      key={p.id}
+                      type="button"
+                      className={`category-chip ${active ? 'selected' : ''}`}
+                      style={{ flexDirection: 'row', justifyContent: 'flex-start', padding: '10px 12px', gap: 10 }}
+                      onClick={() => setPalette(p.id)}
+                      aria-pressed={active}
+                    >
+                      <span
+                        aria-hidden="true"
+                        style={{
+                          width: 22,
+                          height: 22,
+                          borderRadius: '50%',
+                          background: p.swatch,
+                          flexShrink: 0,
+                          boxShadow: active ? `0 0 0 3px var(--bg-surface), 0 0 0 5px ${p.swatch}` : 'none',
+                        }}
+                      />
+                      <div style={{ textAlign: 'left', minWidth: 0 }}>
+                        <div style={{ fontWeight: 700, fontSize: 'var(--step-xs)' }}>{p.label}</div>
+                        <div style={{ fontSize: 11, opacity: 0.72 }}>{p.sub}</div>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
           </div>
         </section>
 
@@ -243,7 +289,7 @@ export const SettingsPage: React.FC = () => {
               Экспорт отчёта
             </h2>
             <p className="card-muted" style={{ margin: '0 0 14px' }}>
-              Выгрузите операции для Excel, резервного копирования или печати в PDF.
+              Выгрузите операции для Excel, резервного копирования или печати в PDF
             </p>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               <button
@@ -403,8 +449,8 @@ export const SettingsPage: React.FC = () => {
         }
         description={
           confirmAction === 'clear'
-            ? `Будут безвозвратно удалены все операции (${transactions.length}), цели (${goals.length}) и регулярные платежи (${recurring.length}). Рекомендуем предварительно скачать JSON-бэкап.`
-            : 'Текущие операции, цели, регулярные платежи, валюта и лимиты бюджета будут заменены исходным демонстрационным набором.'
+            ? `Будут безвозвратно удалены все операции (${transactions.length}), цели (${goals.length}) и регулярные платежи (${recurring.length}), рекомендуем предварительно скачать JSON-бэкап`
+            : 'Текущие операции, цели, регулярные платежи, валюта и лимиты бюджета будут заменены исходным демонстрационным набором'
         }
         confirmLabel={confirmAction === 'clear' ? 'Да, очистить всё' : 'Сбросить данные'}
         danger={confirmAction === 'clear'}

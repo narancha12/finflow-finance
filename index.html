@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <title>FinFlow — Управление личными финансами</title>
+    <title>FinFlow - Управление личными финансами</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -16,6 +16,8 @@
           var saved = localStorage.getItem('finflow_theme');
           var theme = saved || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
           document.documentElement.setAttribute('data-theme', theme);
+          var palette = localStorage.getItem('finflow_palette') || 'emerald';
+          document.documentElement.setAttribute('data-palette', palette);
         } catch (e) {}
       })();
     </script>

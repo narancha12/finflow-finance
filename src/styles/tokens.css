@@ -129,3 +129,61 @@
   --shadow-md: 0 14px 32px -10px rgba(0, 0, 0, 0.54);
   --shadow-lg: 0 28px 58px -16px rgba(0, 0, 0, 0.72);
 }
+
+/* ==========================================================================
+   Alternative Color Palettes (Light + Dark)
+   ========================================================================== */
+
+/* 1. Cobalt Sapphire (Nordic Banking Blue) */
+[data-palette='cobalt'] {
+  --accent-primary: #1d4ed8;
+  --accent-primary-hover: #1e40af;
+  --accent-primary-soft: rgba(29, 78, 216, 0.1);
+  --hero-bg: linear-gradient(135deg, #0b132b 0%, #10255a 55%, #1d4ed8 100%);
+  --hero-glow: radial-gradient(circle at 86% 18%, rgba(56, 189, 248, 0.28), transparent 54%);
+}
+
+[data-theme='dark'][data-palette='cobalt'] {
+  --accent-primary: #38bdf8;
+  --accent-primary-hover: #7dd3fc;
+  --accent-primary-soft: rgba(56, 189, 248, 0.16);
+  --text-inverse: #071324;
+  --hero-bg: linear-gradient(135deg, #091224 0%, #0f2454 55%, #1b4398 100%);
+  --hero-glow: radial-gradient(circle at 86% 18%, rgba(56, 189, 248, 0.28), transparent 54%);
+}
+
+/* 2. Burnished Gold (Private Wealth) */
+[data-palette='amber'] {
+  --accent-primary: #b45309;
+  --accent-primary-hover: #92400e;
+  --accent-primary-soft: rgba(180, 83, 9, 0.11);
+  --hero-bg: linear-gradient(135deg, #1a130b 0%, #3d2810 56%, #784512 100%);
+  --hero-glow: radial-gradient(circle at 86% 18%, rgba(251, 191, 36, 0.28), transparent 54%);
+}
+
+[data-theme='dark'][data-palette='amber'] {
+  --accent-primary: #f59e0b;
+  --accent-primary-hover: #fbbf24;
+  --accent-primary-soft: rgba(245, 158, 11, 0.16);
+  --text-inverse: #1a1004;
+  --hero-bg: linear-gradient(135deg, #17110b 0%, #38240e 56%, #6b3d10 100%);
+  --hero-glow: radial-gradient(circle at 86% 18%, rgba(251, 191, 36, 0.26), transparent 54%);
+}
+
+/* 3. Royal Amethyst (Modern Fintech Violet) */
+[data-palette='violet'] {
+  --accent-primary: #6d28d9;
+  --accent-primary-hover: #5b21b6;
+  --accent-primary-soft: rgba(109, 40, 217, 0.1);
+  --hero-bg: linear-gradient(135deg, #140d26 0%, #2b1756 56%, #4c1d95 100%);
+  --hero-glow: radial-gradient(circle at 86% 18%, rgba(192, 132, 252, 0.28), transparent 54%);
+}
+
+[data-theme='dark'][data-palette='violet'] {
+  --accent-primary: #a78bfa;
+  --accent-primary-hover: #c4b5fd;
+  --accent-primary-soft: rgba(167, 139, 250, 0.16);
+  --text-inverse: #140b29;
+  --hero-bg: linear-gradient(135deg, #120c24 0%, #271550 56%, #471c8a 100%);
+  --hero-glow: radial-gradient(circle at 86% 18%, rgba(192, 132, 252, 0.26), transparent 54%);
+}

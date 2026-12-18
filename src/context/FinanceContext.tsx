@@ -8,6 +8,7 @@ import {
 } from '../data/seedData';
 import type {
   BudgetSettings,
+  ColorPalette,
   CurrencyCode,
   RecurringPayment,
   SavingsGoal,
@@ -25,6 +26,7 @@ import {
 
 const STORAGE_KEY = 'finflow_state_v1';
 const THEME_KEY = 'finflow_theme';
+const PALETTE_KEY = 'finflow_palette';
 
 interface PersistedState {
   transactions: Transaction[];
@@ -43,6 +45,8 @@ interface FinanceContextValue extends PersistedState {
   theme: 'light' | 'dark';
   toggleTheme: () => void;
   setTheme: (theme: 'light' | 'dark') => void;
+  palette: ColorPalette;
+  setPalette: (palette: ColorPalette) => void;
   addTransaction: (tx: Omit<Transaction, 'id'>) => void;
   updateTransaction: (id: string, updates: Omit<Transaction, 'id'>) => void;
   deleteTransaction: (id: string) => void;
@@ -127,9 +131,22 @@ function buildRecurringTxDate(monthKey: string, dayOfMonth: number): string {
   return `${monthKey}-${String(safeDay).padStart(2, '0')}`;
 }
 
+function getInitialPalette(): ColorPalette {
+  try {
+    const saved = localStorage.getItem(PALETTE_KEY);
+    if (saved === 'emerald' || saved === 'cobalt' || saved === 'amber' || saved === 'violet') {
+      return saved;
+    }
+  } catch {
+    // ignore
+  }
+  return 'emerald';
+}
+
 export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [state, setState] = useState<PersistedState>(loadInitialState);
   const [theme, setThemeState] = useState<'light' | 'dark'>(getInitialTheme);
+  const [palette, setPaletteState] = useState<ColorPalette>(getInitialPalette);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [ratesState, setRatesState] = useState<RatesState>(() => {
     const cached = loadCachedRatesState();
@@ -157,6 +174,15 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
       // ignore
     }
   }, [theme]);
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-palette', palette);
+    try {
+      localStorage.setItem(PALETTE_KEY, palette);
+    } catch {
+      // ignore
+    }
+  }, [palette]);
 
   const dismissToast = useCallback((id: string) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
@@ -190,6 +216,19 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const toggleTheme = useCallback(
     () => setThemeState((prev) => (prev === 'light' ? 'dark' : 'light')),
     []
+  );
+  const setPalette = useCallback(
+    (next: ColorPalette) => {
+      setPaletteState(next);
+      const names: Record<ColorPalette, string> = {
+        emerald: 'Изумруд',
+        cobalt: 'Сапфир',
+        amber: 'Золото',
+        violet: 'Аметист',
+      };
+      pushToast(`Палитра изменена на «${names[next]}»`);
+    },
+    [pushToast]
   );
 
   const addTransaction = useCallback(
@@ -512,7 +551,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
         }
       } catch {
         if (manual) {
-          pushToast('Не удалось загрузить курсы — используются локальные', 'warning');
+          pushToast('Не удалось загрузить курсы, используются локальные', 'warning');
         }
       } finally {
         setRatesLoading(false);
@@ -540,6 +579,8 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
       theme,
       toggleTheme,
       setTheme,
+      palette,
+      setPalette,
       addTransaction,
       updateTransaction,
       deleteTransaction,
@@ -567,6 +608,8 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
       theme,
       toggleTheme,
       setTheme,
+      palette,
+      setPalette,
       addTransaction,
       updateTransaction,
       deleteTransaction,

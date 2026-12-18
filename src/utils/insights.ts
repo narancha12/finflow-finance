@@ -95,19 +95,19 @@ export function computeFinancialHealth(
       insights.push({
         id: 'savings',
         tone: 'positive',
-        text: `Вы сохраняете ${savingsRate}% доходов этого месяца — выше здорового ориентира в 20%.`,
+        text: `Вы сохраняете ${savingsRate}% доходов этого месяца, выше ориентира в 20%`,
       });
     } else if (savingsRate >= 0) {
       insights.push({
         id: 'savings',
         tone: 'info',
-        text: `Норма сбережений ${savingsRate}%. Попробуйте откладывать хотя бы 15–20% от дохода.`,
+        text: `Норма сбережений ${savingsRate}%, попробуйте откладывать хотя бы 15-20% от дохода`,
       });
     } else {
       insights.push({
         id: 'savings',
         tone: 'warning',
-        text: `Расходы превышают доходы этого месяца на ${formatMoney(monthSpending - monthIncome, settings.currency)}.`,
+        text: `Расходы превышают доходы этого месяца на ${formatMoney(monthSpending - monthIncome, settings.currency)}`,
       });
     }
   }
@@ -121,7 +121,7 @@ export function computeFinancialHealth(
     insights.push({
       id: 'top-cat',
       tone: share >= 55 ? 'warning' : 'info',
-      text: `Крупнейшая статья месяца — «${catName}» (${share}% трат).`,
+      text: `Крупнейшая статья месяца: «${catName}» (${share}% трат)`,
     });
   }
 
@@ -129,7 +129,7 @@ export function computeFinancialHealth(
     insights.push({
       id: 'overdue',
       tone: 'warning',
-      text: `Есть просроченные счета (${overdueBills.length} шт.) — проверьте Календарь платежей.`,
+      text: `Есть просроченные счета (${overdueBills.length} шт.), проверьте Календарь платежей`,
     });
   } else if (goals.length > 0) {
     const closest = [...goals]
@@ -140,13 +140,13 @@ export function computeFinancialHealth(
       insights.push({
         id: 'goal',
         tone: 'positive',
-        text: `До цели «${closest.title}» осталось ${formatMoney(left, settings.currency)}.`,
+        text: `До цели «${closest.title}» осталось ${formatMoney(left, settings.currency)}`,
       });
     } else {
       insights.push({
         id: 'goal',
         tone: 'positive',
-        text: 'Все активные финансовые цели уже достигнуты!',
+        text: 'Все активные финансовые цели уже достигнуты',
       });
     }
   }

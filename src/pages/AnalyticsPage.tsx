@@ -23,6 +23,7 @@ import {
   convertFromRub,
   formatAxisNumber,
   formatConvertedMoney,
+  formatDateRu,
   formatMoney,
   formatMonthRu,
 } from '../utils/format';
@@ -40,6 +41,7 @@ function isWithinMonths(isoDate: string, monthsBack: number): boolean {
 export const AnalyticsPage: React.FC = () => {
   const { transactions, recurring, settings, theme } = useFinance();
   const [period, setPeriod] = useState<PeriodFilter>('all');
+  const [hoveredBarSeries, setHoveredBarSeries] = useState<'income' | 'expense' | null>(null);
 
   const currentMonth = getMonthKey();
   const mask = (text: string) => (settings.hideBalance ? '••••••' : text);
@@ -124,19 +126,19 @@ export const AnalyticsPage: React.FC = () => {
   const topCategory = categoryBreakdown[0];
 
   const netWorthSeries = useMemo(() => {
-    const byMonth = new Map<string, number>();
+    const byDate = new Map<string, number>();
     for (const tx of transactions) {
-      const key = tx.date.slice(0, 7);
       const delta = tx.type === 'income' ? tx.amount : -tx.amount;
-      byMonth.set(key, (byMonth.get(key) ?? 0) + delta);
+      byDate.set(tx.date, (byDate.get(tx.date) ?? 0) + delta);
     }
-    const sorted = [...byMonth.entries()].sort((a, b) => a[0].localeCompare(b[0]));
+    const sorted = [...byDate.entries()].sort((a, b) => a[0].localeCompare(b[0]));
     let cumulative = 0;
-    return sorted.map(([monthKey, delta]) => {
+    return sorted.map(([isoDate, delta]) => {
       cumulative += delta;
       return {
-        monthKey,
-        label: formatMonthRu(monthKey),
+        isoDate,
+        label: formatDateRu(isoDate),
+        delta: Math.round(convertFromRub(delta, settings.currency) * 100) / 100,
         capital: Math.round(convertFromRub(cumulative, settings.currency) * 100) / 100,
       };
     });
@@ -183,7 +185,6 @@ export const AnalyticsPage: React.FC = () => {
 
   const incomeBarColor = theme === 'dark' ? '#34d399' : '#047857';
   const expenseBarColor = theme === 'dark' ? '#fb7185' : '#be123c';
-  const barCursorFill = theme === 'dark' ? 'rgba(255, 255, 255, 0.06)' : 'rgba(17, 24, 21, 0.06)';
 
   const tooltipStyles = {
     contentStyle: {
@@ -322,7 +323,7 @@ export const AnalyticsPage: React.FC = () => {
 
           {monthlyData.length === 0 ? (
             <div className="empty-state">
-              <p>За выбранный период нет операций для построения графика.</p>
+              <p>За выбранный период нет операций для построения графика</p>
             </div>
           ) : (
             <div style={{ width: '100%', height: 310 }}>
@@ -339,13 +340,39 @@ export const AnalyticsPage: React.FC = () => {
                     tickFormatter={(v) => formatAxisNumber(Number(v))}
                   />
                   <Tooltip
-                    cursor={{ fill: barCursorFill }}
-                    formatter={(value) =>
-                      mask(formatConvertedMoney(Number(value), settings.currency))
-                    }
-                    contentStyle={tooltipStyles.contentStyle}
-                    labelStyle={tooltipStyles.labelStyle}
-                    itemStyle={tooltipStyles.itemStyle}
+                    cursor={false}
+                    content={({ active, payload, label }) => {
+                      if (!active || !payload?.length || !hoveredBarSeries) return null;
+                      const item = payload.find((p) => p.dataKey === hoveredBarSeries);
+                      if (!item) return null;
+                      const isIncome = hoveredBarSeries === 'income';
+                      return (
+                        <div
+                          style={{
+                            ...tooltipStyles.contentStyle,
+                            padding: '10px 14px',
+                            fontSize: '0.85rem',
+                          }}
+                        >
+                          <div style={{ ...tooltipStyles.labelStyle, fontSize: '0.8rem', opacity: 0.8 }}>
+                            {label}
+                          </div>
+                          <div
+                            className="tabular-nums"
+                            style={{
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: 8,
+                              fontWeight: 700,
+                              color: isIncome ? incomeBarColor : expenseBarColor,
+                            }}
+                          >
+                            <span>{isIncome ? 'Доходы:' : 'Расходы:'}</span>
+                            <span>{mask(formatConvertedMoney(Number(item.value), settings.currency))}</span>
+                          </div>
+                        </div>
+                      );
+                    }}
                   />
                   <Legend
                     wrapperStyle={{ fontSize: '12px', paddingTop: 8 }}
@@ -357,6 +384,8 @@ export const AnalyticsPage: React.FC = () => {
                     fill={incomeBarColor}
                     radius={[6, 6, 0, 0]}
                     maxBarSize={36}
+                    onMouseEnter={() => setHoveredBarSeries('income')}
+                    onMouseLeave={() => setHoveredBarSeries(null)}
                   />
                   <Bar
                     dataKey="expense"
@@ -364,6 +393,8 @@ export const AnalyticsPage: React.FC = () => {
                     fill={expenseBarColor}
                     radius={[6, 6, 0, 0]}
                     maxBarSize={36}
+                    onMouseEnter={() => setHoveredBarSeries('expense')}
+                    onMouseLeave={() => setHoveredBarSeries(null)}
                   />
                 </BarChart>
               </ResponsiveContainer>
@@ -380,7 +411,7 @@ export const AnalyticsPage: React.FC = () => {
 
           {categoryBreakdown.length === 0 ? (
             <div className="empty-state">
-              <p>Нет расходов за выбранный период.</p>
+              <p>Нет расходов за выбранный период</p>
             </div>
           ) : (
             <div style={{ width: '100%', height: 310 }}>
@@ -432,7 +463,7 @@ export const AnalyticsPage: React.FC = () => {
 
           {netWorthSeries.length === 0 ? (
             <div className="empty-state">
-              <p>Добавьте операции, чтобы построить кривую роста капитала.</p>
+              <p>Добавьте операции, чтобы построить кривую роста капитала</p>
             </div>
           ) : (
             <div style={{ width: '100%', height: 260 }}>
@@ -445,7 +476,13 @@ export const AnalyticsPage: React.FC = () => {
                     </linearGradient>
                   </defs>
                   <CartesianGrid strokeDasharray="3 3" stroke="var(--border-subtle)" vertical={false} />
-                  <XAxis dataKey="label" stroke="var(--text-muted)" fontSize={12} tickLine={false} />
+                  <XAxis
+                    dataKey="label"
+                    stroke="var(--text-muted)"
+                    fontSize={11}
+                    tickLine={false}
+                    minTickGap={28}
+                  />
                   <YAxis
                     stroke="var(--text-muted)"
                     fontSize={12}
@@ -455,10 +492,46 @@ export const AnalyticsPage: React.FC = () => {
                     tickFormatter={(v) => formatAxisNumber(Number(v))}
                   />
                   <Tooltip
-                    formatter={(value) => mask(formatConvertedMoney(Number(value), settings.currency))}
-                    contentStyle={tooltipStyles.contentStyle}
-                    labelStyle={tooltipStyles.labelStyle}
-                    itemStyle={tooltipStyles.itemStyle}
+                    cursor={{
+                      stroke: incomeBarColor,
+                      strokeWidth: 1,
+                      strokeDasharray: '4 4',
+                      strokeOpacity: 0.45,
+                    }}
+                    content={({ active, payload }) => {
+                      if (!active || !payload?.length) return null;
+                      const pt = payload[0]?.payload as
+                        | { label: string; capital: number; delta: number }
+                        | undefined;
+                      if (!pt) return null;
+                      return (
+                        <div
+                          style={{
+                            ...tooltipStyles.contentStyle,
+                            padding: '10px 14px',
+                            fontSize: '0.85rem',
+                          }}
+                        >
+                          <div style={{ ...tooltipStyles.labelStyle, fontSize: '0.8rem', opacity: 0.8 }}>
+                            {pt.label}
+                          </div>
+                          <div className="tabular-nums" style={{ fontWeight: 800, color: 'var(--text-primary)' }}>
+                            {mask(formatConvertedMoney(pt.capital, settings.currency))}
+                          </div>
+                          <div
+                            className="tabular-nums"
+                            style={{
+                              fontSize: '0.75rem',
+                              marginTop: 2,
+                              fontWeight: 600,
+                              color: pt.delta >= 0 ? incomeBarColor : expenseBarColor,
+                            }}
+                          >
+                            За день: {mask(formatConvertedMoney(pt.delta, settings.currency, { signed: true }))}
+                          </div>
+                        </div>
+                      );
+                    }}
                   />
                   <Area
                     type="monotone"
@@ -467,6 +540,7 @@ export const AnalyticsPage: React.FC = () => {
                     stroke={incomeBarColor}
                     strokeWidth={2.5}
                     fill="url(#finflowCapitalGrad)"
+                    activeDot={{ r: 5, fill: incomeBarColor, stroke: 'var(--bg-surface)', strokeWidth: 2 }}
                   />
                 </AreaChart>
               </ResponsiveContainer>
@@ -530,7 +604,7 @@ export const AnalyticsPage: React.FC = () => {
           </div>
 
           <p className="card-muted" style={{ margin: 'auto 0 0', fontSize: 'var(--step-xs)' }}>
-            Расчёт: темп повседневных трат × оставшиеся дни + неоплаченные счета из Календаря.
+            Расчёт: темп повседневных трат × оставшиеся дни + неоплаченные счета из Календаря
           </p>
         </section>
       </div>
@@ -548,7 +622,7 @@ export const AnalyticsPage: React.FC = () => {
 
         {categoryBreakdown.length === 0 ? (
           <p className="card-muted" style={{ margin: 0 }}>
-            Расходы за выбранный период отсутствуют.
+            Расходы за выбранный период отсутствуют
           </p>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>

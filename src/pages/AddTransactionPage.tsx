@@ -120,7 +120,7 @@ export const AddTransactionPage: React.FC = () => {
         <div>
           <h1 className="page-title">Добавить операцию</h1>
           <p className="page-subtitle">
-            Фиксируйте доходы и расходы — баланс, лимиты и графики обновятся мгновенно
+            Фиксируйте доходы и расходы, баланс, лимиты и графики обновятся мгновенно
           </p>
         </div>
       </div>
@@ -298,7 +298,7 @@ export const AddTransactionPage: React.FC = () => {
           </div>
 
           {recentAdded.length === 0 ? (
-            <p className="card-muted">Добавленные операции появятся здесь сразу после сохранения.</p>
+            <p className="card-muted">Добавленные операции появятся здесь сразу после сохранения</p>
           ) : (
             <div className="tx-list">
               {recentAdded.map((tx) => {

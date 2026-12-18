@@ -95,18 +95,18 @@ export function parseBackupJson(
   try {
     parsed = JSON.parse(rawText);
   } catch {
-    return { ok: false, error: 'Файл не является корректным JSON.' };
+    return { ok: false, error: 'Файл не является корректным JSON' };
   }
 
   if (!parsed || typeof parsed !== 'object') {
-    return { ok: false, error: 'Неверная структура файла резервной копии.' };
+    return { ok: false, error: 'Неверная структура файла резервной копии' };
   }
 
   const obj = parsed as Record<string, unknown>;
   if (!Array.isArray(obj.transactions) || !Array.isArray(obj.goals) || !Array.isArray(obj.recurring)) {
     return {
       ok: false,
-      error: 'В файле отсутствуют обязательные разделы (transactions, goals, recurring).',
+      error: 'В файле отсутствуют обязательные разделы (transactions, goals, recurring)',
     };
   }
 

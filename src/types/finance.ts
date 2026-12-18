@@ -2,6 +2,8 @@ export type TransactionType = 'income' | 'expense';
 
 export type CurrencyCode = 'RUB' | 'USD' | 'EUR' | 'KZT';
 
+export type ColorPalette = 'emerald' | 'cobalt' | 'amber' | 'violet';
+
 export type PaymentMethod = 'card' | 'cash' | 'savings';
 
 export interface CategoryMeta {

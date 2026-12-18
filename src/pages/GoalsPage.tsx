@@ -153,7 +153,7 @@ export const GoalsPage: React.FC = () => {
             <div>
               <strong>Пока нет финансовых целей</strong>
               <p style={{ margin: '4px 0 0', fontSize: 'var(--step-sm)' }}>
-                Создайте первую копилку — например, на подушку безопасности, технику или путешествие.
+                Создайте первую копилку, например, на подушку безопасности, технику или путешествие
               </p>
             </div>
             <button type="button" className="btn btn-primary btn-sm" onClick={() => setShowCreate(true)}>

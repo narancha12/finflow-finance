@@ -344,7 +344,7 @@ export const DashboardPage: React.FC = () => {
               <div>
                 <strong>Операции не найдены</strong>
                 <p style={{ margin: '4px 0 0', fontSize: 'var(--step-sm)' }}>
-                  Попробуйте сбросить фильтр или добавьте новую запись.
+                  Попробуйте сбросить фильтр или добавьте новую запись
                 </p>
               </div>
               <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'center' }}>
@@ -504,7 +504,7 @@ export const DashboardPage: React.FC = () => {
                   Индекс устойчивости: <span className="tabular-nums">{health.score} / 100</span>
                 </div>
                 <p className="card-muted" style={{ margin: '3px 0 0', fontSize: 'var(--step-xs)' }}>
-                  Учитывает сбережения, бюджет, цели и платёжную дисциплину.
+                  Учитывает сбережения, бюджет, цели и платёжную дисциплину
                 </p>
               </div>
             </div>
@@ -589,7 +589,7 @@ export const DashboardPage: React.FC = () => {
 
             {upcomingPayments.length === 0 ? (
               <p className="card-muted" style={{ margin: 0 }}>
-                Все обязательные платежи этого месяца уже оплачены.
+                Все обязательные платежи этого месяца уже оплачены
               </p>
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -664,7 +664,7 @@ export const DashboardPage: React.FC = () => {
               </div>
             ) : (
               <p className="card-muted" style={{ margin: 0 }}>
-                Пока нет активных целей. Создайте первую копилку в разделе «Цели».
+                Пока нет активных целей, создайте первую копилку в разделе «Цели»
               </p>
             )}
           </section>
